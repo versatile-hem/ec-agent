@@ -50,4 +50,16 @@ class LabelAgentSchedulerTest {
 
         verify(notifications).notifyAdmin("Agent run failed: boom");
     }
+
+    @Test
+    void intervalAcceptsHumanForms() {
+        org.junit.jupiter.api.Assertions.assertEquals(Duration.ofMinutes(15), LabelAgentScheduler.parseDuration("15min", "x"));
+        org.junit.jupiter.api.Assertions.assertEquals(Duration.ofMinutes(15), LabelAgentScheduler.parseDuration("15 minutes", "x"));
+        org.junit.jupiter.api.Assertions.assertEquals(Duration.ofMinutes(15), LabelAgentScheduler.parseDuration("15m", "x"));
+        org.junit.jupiter.api.Assertions.assertEquals(Duration.ofMinutes(15), LabelAgentScheduler.parseDuration("15", "x"));
+        org.junit.jupiter.api.Assertions.assertEquals(Duration.ofSeconds(900), LabelAgentScheduler.parseDuration("900s", "x"));
+        org.junit.jupiter.api.Assertions.assertEquals(Duration.ofHours(2), LabelAgentScheduler.parseDuration("2h", "x"));
+        org.junit.jupiter.api.Assertions.assertEquals(Duration.ofMinutes(15), LabelAgentScheduler.parseDuration("PT15M", "x"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class, () -> LabelAgentScheduler.parseDuration("soon", "x"));
+    }
 }

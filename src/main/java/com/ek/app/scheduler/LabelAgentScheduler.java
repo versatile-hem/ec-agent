@@ -2,6 +2,10 @@ package com.ek.app.scheduler;
 
 import java.time.Duration;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
@@ -31,11 +35,51 @@ public class LabelAgentScheduler implements SchedulingConfigurer {
     private final Duration interval;
     private final Duration initialDelay;
 
+    private static final Pattern HUMAN = Pattern.compile(
+            "(?i)^\\s*(\\d+)\\s*(ms|s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)?\\s*$");
+
+    @Autowired
     public LabelAgentScheduler(
             ShipmentFulfillmentService fulfillmentService,
             NotificationService notificationService,
-            @Value("${agent.interval:30m}") Duration interval,
-            @Value("${agent.initial-delay:10s}") Duration initialDelay) {
+            @Value("${agent.interval:30m}") String interval,
+            @Value("${agent.initial-delay:10s}") String initialDelay) {
+        this(fulfillmentService, notificationService, parseDuration(interval, "agent.interval"),
+                parseDuration(initialDelay, "agent.initial-delay"));
+    }
+
+    /**
+     * Accepts 15m, 15min, 15 minutes, 900s, 2h, 1d, PT15M. A bare number means minutes
+     * (Spring alone would read it as milliseconds).
+     */
+    static Duration parseDuration(String text, String property) {
+        String t = text == null ? "" : text.trim();
+        Matcher m = HUMAN.matcher(t);
+        if (m.matches()) {
+            long n = Long.parseLong(m.group(1));
+            String unit = m.group(2) == null ? "m" : m.group(2).toLowerCase();
+            if (unit.equals("ms")) {
+                return Duration.ofMillis(n);
+            }
+            return switch (unit.charAt(0)) {
+                case 's' -> Duration.ofSeconds(n);
+                case 'h' -> Duration.ofHours(n);
+                case 'd' -> Duration.ofDays(n);
+                default -> Duration.ofMinutes(n);
+            };
+        }
+        try {
+            return Duration.parse(t);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException(property + " '" + text + "' is not a duration; use e.g. 15m, 15min, 900s, 2h", e);
+        }
+    }
+
+    public LabelAgentScheduler(
+            ShipmentFulfillmentService fulfillmentService,
+            NotificationService notificationService,
+            Duration interval,
+            Duration initialDelay) {
         if (interval.isZero() || interval.isNegative()) {
             throw new IllegalArgumentException("agent.interval must be positive, got " + interval);
         }
