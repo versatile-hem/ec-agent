@@ -237,3 +237,28 @@ Sandbox API reference / test orders: https://flipkart.github.io/fk-api-platform-
 * Credentials can live in a git-ignored file, e.g. `config/application-local-secrets.properties`
   (`flipkart.api.app-id=...`, `flipkart.api.app-secret=...`), loaded with
   `--spring.config.additional-location=file:config/application-local-secrets.properties`.
+
+## Running the fulfilment agent on another machine
+
+Copy `target/ec-agent-0.0.1-SNAPSHOT.jar` and a secrets file to the machine, then:
+
+```bash
+java -jar ec-agent-0.0.1-SNAPSHOT.jar \
+  --agent.enabled=true --agent.interval=30m --agent.orders=1 \
+  --spring.config.additional-location=file:/path/to/secrets.properties
+```
+
+| Setting (flag or env var) | Default | Meaning |
+|---|---|---|
+| `--agent.enabled` / `AGENT_ENABLED` | `false` | Master switch. The agent packs real Flipkart orders automatically when `true` and not in the sandbox profile. |
+| `--agent.interval` / `AGENT_INTERVAL` | `30m` | Pause between runs, counted from when the previous run finished. Accepts `45s`, `30m`, `2h`, `PT30M`. |
+| `--agent.orders` / `AGENT_ORDERS` | `1` | Most shipments handled **per run in total** (resumed + newly packed), max 20. |
+| `--agent.initial-delay` | `10s` | Wait before the first run after startup. |
+| `--printer.name` | `TSC` | Part of the OS printer name (case-insensitive). The TSC driver must be installed on that machine. |
+| `--printer.label-width-mm` / `--printer.label-height-mm` | `100` / `150` | Label stock size; set the same size in the printer driver. |
+
+`secrets.properties` holds `flipkart.api.app-id` and `flipkart.api.app-secret` (sandbox profile: the `FLIPKART_SANDBOX_*` env vars).
+
+The machine also needs: Java 17+, the printer attached and installed, network access to `api.flipkart.net`, and the
+database and mail settings the app already uses (`spring.datasource.*`, `spring.mail.*`, `alert.recipients`) — override
+them with flags/env vars if the other machine's database differs.

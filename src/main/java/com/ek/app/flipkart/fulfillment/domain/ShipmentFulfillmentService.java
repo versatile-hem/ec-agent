@@ -52,7 +52,7 @@ public class ShipmentFulfillmentService {
     private final FlipkartListingService listings;
     private final PrinterService printer;
     private final NotificationService notifications;
-    private final int pageSize;
+    private final int maxOrdersPerRun;
     private final boolean autoInvoicing;
 
     /** Shipments whose label was printed but not yet dispatched. */
@@ -65,25 +65,34 @@ public class ShipmentFulfillmentService {
             FlipkartListingService listings,
             PrinterService printer,
             NotificationService notifications,
-            @Value("${agent.page-size:20}") int pageSize,
+            @Value("${agent.orders:1}") int maxOrdersPerRun,
             @Value("${agent.auto-invoicing:true}") boolean autoInvoicing) {
         this.shipments = shipments;
         this.listings = listings;
         this.printer = printer;
         this.notifications = notifications;
-        this.pageSize = Math.max(1, Math.min(pageSize, FLIPKART_MAX_PAGE_SIZE));
+        this.maxOrdersPerRun = Math.max(1, Math.min(maxOrdersPerRun, FLIPKART_MAX_PAGE_SIZE));
         this.autoInvoicing = autoInvoicing;
     }
 
     public record RunSummary(int packed, int dispatched, int failed) {
     }
 
+    /** @return the most shipments one run will handle in total (resumed + newly packed) */
+    public int getMaxOrdersPerRun() {
+        return maxOrdersPerRun;
+    }
+
     public RunSummary runOnce() {
         int packed = 0;
         int dispatched = 0;
         int failed = 0;
+        int budget = maxOrdersPerRun;
 
-        for (ShipmentInfo s : shipments.searchPreDispatch("PACKED", pageSize)) {
+        for (ShipmentInfo s : budget > 0 ? shipments.searchPreDispatch("PACKED", budget) : List.<ShipmentInfo>of()) {
+            if (budget-- <= 0) {
+                break;
+            }
             if (finish(s)) {
                 dispatched++;
             } else {
@@ -91,11 +100,15 @@ public class ShipmentFulfillmentService {
             }
         }
 
-        for (ShipmentInfo s : shipments.searchPreDispatch("APPROVED", pageSize)) {
+        for (ShipmentInfo s : budget > 0 ? shipments.searchPreDispatch("APPROVED", budget) : List.<ShipmentInfo>of()) {
+            if (budget <= 0) {
+                break;
+            }
             if (s.isOnHold()) {
                 log.info("Shipment {} is on hold, skipping", s.shipmentId());
                 continue;
             }
+            budget--;
             if (!pack(s)) {
                 failed++;
                 continue;

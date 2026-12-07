@@ -103,6 +103,29 @@ class ShipmentFulfillmentServiceTest {
     }
 
     @Test
+    void ordersSettingCapsTotalShipmentsHandledPerRunAndResumedOnesCountFirst() {
+        ShipmentFulfillmentService capped = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true);
+        when(client.searchPreDispatch("PACKED", 1)).thenReturn(List.of(shipment("SH1", false, "sku-a")));
+
+        var summary = capped.runOnce();
+
+        assertEquals(1, summary.dispatched());
+        verify(client, never()).searchPreDispatch(eq("APPROVED"), anyInt());
+        verify(client, never()).pack(any());
+    }
+
+    @Test
+    void ordersSettingLimitsHowManyApprovedShipmentsArePacked() {
+        ShipmentFulfillmentService capped = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true);
+        when(client.searchPreDispatch("APPROVED", 1))
+                .thenReturn(List.of(shipment("SH1", false, "sku-a"), shipment("SH2", false, "sku-a")));
+
+        capped.runOnce();
+
+        verify(client, times(1)).pack(any());
+    }
+
+    @Test
     void shipmentOnHoldIsNotPacked() {
         approved(shipment("SH1", true, "sku-a"));
 
