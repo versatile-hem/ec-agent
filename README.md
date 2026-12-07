@@ -220,3 +220,20 @@ Supplier Ledger
 - Audit Log
 =======
 >>>>>>> 23abb2f (first commit from omibook)
+
+## Flipkart environments (production / sandbox)
+
+| Environment | Profile | Base URL | Credentials |
+|---|---|---|---|
+| Production | `prod` (or none, for local) | `https://api.flipkart.net` | `FLIPKART_APP_ID`, `FLIPKART_APP_SECRET` (or static `FLIPKART_TOKEN`) |
+| Sandbox | `sandbox` | `FLIPKART_SANDBOX_BASE` (default `https://sandbox-api.flipkart.net`, **unverified**) | `FLIPKART_SANDBOX_APP_ID`, `FLIPKART_SANDBOX_APP_SECRET` |
+
+Sandbox API reference / test orders: https://flipkart.github.io/fk-api-platform-docs/docs/mp-api_versioned/create-test-orders
+
+* Run against the sandbox: `--spring.profiles.active=sandbox`. In this profile `POST /api/flipkart/sandbox/test-orders`
+  (ADMIN) creates a sandbox test order (`POST /sellers/orders/sandbox/test_orders`); it does not exist in other profiles.
+* The fulfilment agent (pack -> label -> print -> ready-to-dispatch) is **off by default**. Enable with `AGENT_ENABLED=true`.
+  It packs real orders automatically in production, so try it in the sandbox first.
+* Credentials can live in a git-ignored file, e.g. `config/application-local-secrets.properties`
+  (`flipkart.api.app-id=...`, `flipkart.api.app-secret=...`), loaded with
+  `--spring.config.additional-location=file:config/application-local-secrets.properties`.

@@ -1,38 +1,64 @@
 package com.ek.app.service;
 
-import lombok.extern.slf4j.Slf4j;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.image.BufferedImage;
+import java.awt.print.PageFormat;
+import java.awt.print.Paper;
+import java.awt.print.Printable;
+import java.awt.print.PrinterJob;
+import java.io.IOException;
+
+import javax.print.PrintService;
+import javax.print.PrintServiceLookup;
+
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.rendering.ImageType;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.print.*;
-import javax.print.attribute.HashPrintRequestAttributeSet;
-import java.io.ByteArrayInputStream;
-import java.io.InputStream;
+import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Prints Flipkart label PDFs on a local label printer (TSC TTP-244 Pro) through its OS driver.
+ * <p>
+ * The PDF is rendered to a bitmap at the printer's resolution and scaled to fit the configured
+ * label size, because label printers do not take raw PDF. The matching label size must also be
+ * set in the printer driver preferences.
+ */
 @Service
 @Slf4j
 public class PrinterService {
 
+    private static final double POINTS_PER_MM = 72.0 / 25.4;
+
     @Value("${printer.name:TSC}")
     private String printerName;
 
-    /**
-     * Prints raw PDF bytes to the configured local printer.
-     * For TSC printers, if they accept image or TSPL, you might need to convert PDF to image or send TSPL.
-     */
+    @Value("${printer.label-width-mm:100}")
+    private double labelWidthMm;
+
+    @Value("${printer.label-height-mm:150}")
+    private double labelHeightMm;
+
+    @Value("${printer.dpi:203}")
+    private int dpi;
+
+    /** @return true when the job was handed to the printer */
     public boolean printPdf(byte[] pdfBytes) {
-        try {
-            DocFlavor flavor = DocFlavor.INPUT_STREAM.PDF;
-            PrintService service = findPrintService(printerName, flavor);
+        try (PDDocument document = PDDocument.load(pdfBytes)) {
+            PrintService service = findPrintService(printerName);
             if (service == null) {
-                log.error("Printer not found: " + printerName);
+                log.error("Printer not found: {}", printerName);
                 return false;
             }
-            DocPrintJob job = service.createPrintJob();
-            try (InputStream is = new ByteArrayInputStream(pdfBytes)) {
-                Doc doc = new SimpleDoc(is, flavor, null);
-                job.print(doc, new HashPrintRequestAttributeSet());
-            }
+            PrinterJob job = PrinterJob.getPrinterJob();
+            job.setPrintService(service);
+            job.setJobName("Flipkart label");
+            job.setPrintable(new PdfLabelPrintable(document, dpi), pageFormat(job));
+            job.print();
             return true;
         } catch (Exception e) {
             log.error("Printing failed", e);
@@ -40,20 +66,62 @@ public class PrinterService {
         }
     }
 
-    private PrintService findPrintService(String name, DocFlavor flavor) {
-        PrintService[] services = PrintServiceLookup.lookupPrintServices(flavor, null);
-        for (PrintService s : services) {
-            if (s.getName().toLowerCase().contains(name.toLowerCase())) {
-                return s;
-            }
-        }
-        // fallback: try any service
-        PrintService[] all = PrintServiceLookup.lookupPrintServices(null, null);
-        for (PrintService s : all) {
+    private PageFormat pageFormat(PrinterJob job) {
+        double w = labelWidthMm * POINTS_PER_MM;
+        double h = labelHeightMm * POINTS_PER_MM;
+        Paper paper = new Paper();
+        paper.setSize(w, h);
+        paper.setImageableArea(0, 0, w, h);
+        PageFormat format = job.defaultPage();
+        format.setOrientation(PageFormat.PORTRAIT);
+        format.setPaper(paper);
+        return format;
+    }
+
+    private PrintService findPrintService(String name) {
+        for (PrintService s : PrintServiceLookup.lookupPrintServices(null, null)) {
             if (s.getName().toLowerCase().contains(name.toLowerCase())) {
                 return s;
             }
         }
         return null;
+    }
+
+    /** Renders each PDF page to a bitmap and draws it centred and scaled to fit the label. */
+    static final class PdfLabelPrintable implements Printable {
+
+        private final PDDocument document;
+        private final PDFRenderer renderer;
+        private final int dpi;
+
+        PdfLabelPrintable(PDDocument document, int dpi) {
+            this.document = document;
+            this.renderer = new PDFRenderer(document);
+            this.dpi = dpi;
+        }
+
+        @Override
+        public int print(Graphics graphics, PageFormat format, int pageIndex) throws java.awt.print.PrinterException {
+            if (pageIndex >= document.getNumberOfPages()) {
+                return NO_SUCH_PAGE;
+            }
+            try {
+                BufferedImage image = renderer.renderImageWithDPI(pageIndex, dpi, ImageType.GRAY);
+                Graphics2D g = (Graphics2D) graphics;
+                g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+                double areaW = format.getImageableWidth();
+                double areaH = format.getImageableHeight();
+                double scale = Math.min(areaW / image.getWidth(), areaH / image.getHeight());
+                double drawW = image.getWidth() * scale;
+                double drawH = image.getHeight() * scale;
+                double x = format.getImageableX() + (areaW - drawW) / 2;
+                double y = format.getImageableY() + (areaH - drawH) / 2;
+                g.drawImage(image, (int) Math.round(x), (int) Math.round(y),
+                        (int) Math.round(drawW), (int) Math.round(drawH), null);
+                return PAGE_EXISTS;
+            } catch (IOException e) {
+                throw new java.awt.print.PrinterException("Could not render label page: " + e.getMessage());
+            }
+        }
     }
 }
