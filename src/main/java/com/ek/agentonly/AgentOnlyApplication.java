@@ -29,7 +29,7 @@ import org.springframework.context.annotation.Configuration;
         JpaRepositoriesAutoConfiguration.class,
         QuartzAutoConfiguration.class })
 @ComponentScan(basePackages = {
-        "com.ek.app.flipkart",
+        "com.ek.app.flipkart", "com.ek.app.meesho",
         "com.ek.app.scheduler",
         "com.ek.app.service" })
 public class AgentOnlyApplication {
