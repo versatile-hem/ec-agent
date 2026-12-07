@@ -146,6 +146,45 @@ class ShipmentFulfillmentServiceTest {
     }
 
     @Test
+    void labelIsRetriedWhileFlipkartIsStillProcessingTheFreshlyPackedShipment() {
+        ShipmentFulfillmentService retrying = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true, 5, 0);
+        approved(shipment("SH1", false, "sku-a"));
+        FlipkartApiException notReady = new FlipkartApiException(
+                "Flipkart POST /x failed with HTTP 400: {\"errors\":[{\"code\":\"INVALID_SHIPMENTS\"}]}", 400);
+        when(client.downloadLabel("SH1")).thenThrow(notReady).thenThrow(notReady).thenReturn(PDF);
+
+        var summary = retrying.runOnce();
+
+        assertEquals(1, summary.dispatched());
+        verify(client, times(3)).downloadLabel("SH1");
+        verify(client).markReadyToDispatch("SH1", "LOC1");
+    }
+
+    @Test
+    void labelRetriesGiveUpAndLeaveShipmentPackedForTheNextRun() {
+        ShipmentFulfillmentService retrying = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true, 3, 0);
+        approved(shipment("SH1", false, "sku-a"));
+        when(client.downloadLabel("SH1")).thenThrow(new FlipkartApiException("HTTP 400 INVALID_SHIPMENTS", 400));
+
+        var summary = retrying.runOnce();
+
+        assertEquals(1, summary.failed());
+        verify(client, times(3)).downloadLabel("SH1");
+        verify(client, never()).markReadyToDispatch(anyString(), anyString());
+    }
+
+    @Test
+    void otherLabelErrorsAreNotRetried() {
+        ShipmentFulfillmentService retrying = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true, 5, 0);
+        approved(shipment("SH1", false, "sku-a"));
+        when(client.downloadLabel("SH1")).thenThrow(new FlipkartApiException("HTTP 500", 500));
+
+        retrying.runOnce();
+
+        verify(client, times(1)).downloadLabel("SH1");
+    }
+
+    @Test
     void shipmentOnHoldIsNotPacked() {
         approved(shipment("SH1", true, "sku-a"));
 

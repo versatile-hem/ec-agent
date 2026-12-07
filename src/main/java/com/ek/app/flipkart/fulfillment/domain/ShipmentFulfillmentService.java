@@ -15,6 +15,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -56,6 +57,8 @@ public class ShipmentFulfillmentService {
     private final PrinterService printer;
     private final NotificationService notifications;
     private final int maxOrdersPerRun;
+    private final int labelAttempts;
+    private final long labelRetryDelayMs;
     private final boolean autoInvoicing;
 
     /** Shipments whose label was printed but not yet dispatched. */
@@ -68,8 +71,23 @@ public class ShipmentFulfillmentService {
             FlipkartListingService listings,
             PrinterService printer,
             NotificationService notifications,
+            int maxOrdersPerRun,
+            boolean autoInvoicing) {
+        this(shipments, listings, printer, notifications, maxOrdersPerRun, autoInvoicing, 1, 0);
+    }
+
+    @Autowired
+    public ShipmentFulfillmentService(
+            FlipkartShipmentClient shipments,
+            FlipkartListingService listings,
+            PrinterService printer,
+            NotificationService notifications,
             @Value("${agent.orders:1}") int maxOrdersPerRun,
-            @Value("${agent.auto-invoicing:true}") boolean autoInvoicing) {
+            @Value("${agent.auto-invoicing:true}") boolean autoInvoicing,
+            @Value("${agent.label-attempts:8}") int labelAttempts,
+            @Value("${agent.label-retry-delay-ms:3000}") long labelRetryDelayMs) {
+        this.labelAttempts = Math.max(1, labelAttempts);
+        this.labelRetryDelayMs = Math.max(0, labelRetryDelayMs);
         this.shipments = shipments;
         this.listings = listings;
         this.printer = printer;
@@ -151,7 +169,7 @@ public class ShipmentFulfillmentService {
         String id = s.shipmentId();
         try {
             if (!printed.contains(id)) {
-                byte[] label = shipments.downloadLabel(id);
+                byte[] label = downloadLabelWithRetry(id);
                 if (!printer.printPdf(label)) {
                     return fail(id, "Printing failed", "printer did not accept the label");
                 }
@@ -167,6 +185,30 @@ public class ShipmentFulfillmentService {
             return true;
         } catch (RuntimeException e) {
             return fail(id, "Label/dispatch failed", e.getMessage());
+        }
+    }
+
+    /**
+     * Right after a pack call Flipkart answers INVALID_SHIPMENTS ("current state of the shipment") for a
+     * moment, so retry briefly. If it still fails the shipment stays PACKED and the next run resumes it.
+     */
+    private byte[] downloadLabelWithRetry(String shipmentId) {
+        for (int attempt = 1; ; attempt++) {
+            try {
+                return shipments.downloadLabel(shipmentId);
+            } catch (FlipkartApiException e) {
+                boolean notReadyYet = e.getHttpStatus() == 400 && String.valueOf(e.getMessage()).contains("INVALID_SHIPMENTS");
+                if (!notReadyYet || attempt >= labelAttempts) {
+                    throw e;
+                }
+                log.info("Label for {} not ready yet (attempt {}/{}), retrying", shipmentId, attempt, labelAttempts);
+                try {
+                    Thread.sleep(labelRetryDelayMs);
+                } catch (InterruptedException ie) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
         }
     }
 
