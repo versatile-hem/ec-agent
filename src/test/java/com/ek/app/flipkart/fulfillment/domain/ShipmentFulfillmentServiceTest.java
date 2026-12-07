@@ -62,7 +62,11 @@ class ShipmentFulfillmentServiceTest {
     }
 
     private static ShipmentInfo shipment(String id, boolean hold, String sku) {
-        return new ShipmentInfo(id, "LOC1", hold, "2026-12-08T14:00:00+05:30",
+        return shipment(id, hold, sku, "2020-01-01T00:00:00.000+05:30");
+    }
+
+    private static ShipmentInfo shipment(String id, boolean hold, String sku, String dispatchAfter) {
+        return new ShipmentInfo(id, "LOC1", hold, "2099-12-08T14:00:00+05:30", dispatchAfter,
                 List.of(new ShipmentInfo.OrderItem("OI1", "OD1", sku, 2, "APPROVED")),
                 List.of(new ShipmentInfo.SubShipment("SS-1", List.of(new ShipmentInfo.Package("P1", sku,
                         new ShipmentInfo.Dimensions(new BigDecimal("26"), new BigDecimal("23"),
@@ -95,8 +99,9 @@ class ShipmentFulfillmentServiceTest {
         assertEquals("LOC1", r.locationId());
         assertEquals(0, new BigDecimal("18").compareTo(r.taxItems().get(0).taxRate()));
         assertEquals(2, r.taxItems().get(0).quantity());
-        assertEquals("SS-1", r.subShipments().get(0).subShipment());
-        assertEquals(0, new BigDecimal("23").compareTo(r.subShipments().get(0).dimensions().width()));
+        assertEquals("SS-1", r.subShipments().get(0).subShipmentId());
+        assertEquals(0, new BigDecimal("0.4").compareTo(r.subShipments().get(0).dimensions().weight()));
+        assertEquals(true, r.invoices().get(0).invoiceDate().matches("\\d{4}-\\d{2}-\\d{2}"));
         assertEquals("OD1", r.invoices().get(0).orderId());
         assertEquals(null, r.invoices().get(0).invoiceNumber());
         verify(notifications, never()).notifyAdmin(anyString());
@@ -105,7 +110,7 @@ class ShipmentFulfillmentServiceTest {
     @Test
     void ordersSettingCapsTotalShipmentsHandledPerRunAndResumedOnesCountFirst() {
         ShipmentFulfillmentService capped = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true);
-        when(client.searchPreDispatch("PACKED", 1)).thenReturn(List.of(shipment("SH1", false, "sku-a")));
+        when(client.searchPreDispatch("PACKED", 20)).thenReturn(List.of(shipment("SH1", false, "sku-a")));
 
         var summary = capped.runOnce();
 
@@ -117,12 +122,27 @@ class ShipmentFulfillmentServiceTest {
     @Test
     void ordersSettingLimitsHowManyApprovedShipmentsArePacked() {
         ShipmentFulfillmentService capped = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true);
-        when(client.searchPreDispatch("APPROVED", 1))
+        when(client.searchPreDispatch("APPROVED", 20))
                 .thenReturn(List.of(shipment("SH1", false, "sku-a"), shipment("SH2", false, "sku-a")));
 
         capped.runOnce();
 
         verify(client, times(1)).pack(any());
+    }
+
+    @Test
+    void shipmentNotYetDueDoesNotUseUpTheBudgetOrBlockLaterShipments() {
+        ShipmentFulfillmentService capped = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true);
+        when(client.searchPreDispatch("APPROVED", 20)).thenReturn(List.of(
+                shipment("EARLY", false, "sku-a", "2099-01-01T00:00:00.000+05:30"),
+                shipment("SH1", false, "sku-a")));
+
+        var summary = capped.runOnce();
+
+        assertEquals(1, summary.packed());
+        ArgumentCaptor<PackRequest> pack = ArgumentCaptor.forClass(PackRequest.class);
+        verify(client, times(1)).pack(pack.capture());
+        assertEquals("SH1", pack.getValue().shipmentId());
     }
 
     @Test

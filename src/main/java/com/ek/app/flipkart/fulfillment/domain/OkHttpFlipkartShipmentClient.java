@@ -43,8 +43,18 @@ public class OkHttpFlipkartShipmentClient implements FlipkartShipmentClient {
 
     @Override
     public List<ShipmentInfo> searchPreDispatch(String state, int pageSize) {
+        Map<String, Object> filter = new java.util.LinkedHashMap<>();
+        filter.put("type", "preDispatch");
+        filter.put("states", List.of(state));
+        if ("APPROVED".equals(state)) {
+            // Only shipments Flipkart will let us pack now (dispatchAfterDate <= now), so a backlog of
+            // not-yet-due orders cannot fill the page and starve packable ones.
+            filter.put("dispatchAfterDate", Map.of("to",
+                    java.time.OffsetDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
+                            .truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString()));
+        }
         Map<String, Object> body = Map.of(
-                "filter", Map.of("type", "preDispatch", "states", List.of(state)),
+                "filter", filter,
                 "pagination", Map.of("pageSize", pageSize),
                 "sort", Map.of("field", "dispatchByDate", "order", "asc"));
         JsonNode root = readJson(post("/sellers/v3/shipments/filter/", body));
@@ -81,11 +91,15 @@ public class OkHttpFlipkartShipmentClient implements FlipkartShipmentClient {
         return resultFor(root, shipmentId);
     }
 
-    /** Pack and dispatch can return HTTP 200 with a per-shipment FAILURE, so look at processingStatus. */
+    /**
+     * Pack and dispatch can return HTTP 200 with a per-shipment FAILURE, so look at the per-shipment
+     * status. Flipkart's current docs call the field {@code status}; the older docs {@code processingStatus}.
+     */
     private OperationResult resultFor(JsonNode root, String shipmentId) {
         for (JsonNode s : root.path("shipments")) {
             if (shipmentId.equals(s.path("shipmentId").asText())) {
-                if ("SUCCESS".equalsIgnoreCase(s.path("processingStatus").asText())) {
+                String status = s.hasNonNull("status") ? s.path("status").asText() : s.path("processingStatus").asText();
+                if ("SUCCESS".equalsIgnoreCase(status)) {
                     return OperationResult.ok(shipmentId);
                 }
                 return OperationResult.failed(shipmentId,

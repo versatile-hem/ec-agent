@@ -15,11 +15,24 @@ public record ShipmentInfo(
         String locationId,
         Boolean hold,
         String dispatchByDate,
+        String dispatchAfterDate,
         List<OrderItem> orderItems,
         List<SubShipment> subShipments) {
 
     public boolean isOnHold() {
         return Boolean.TRUE.equals(hold);
+    }
+
+    /** Flipkart refuses to pack before {@code dispatchAfterDate} (INVALID_DISPATCH_AFTER_DATE). */
+    public boolean isDueForProcessing(java.time.OffsetDateTime now) {
+        if (dispatchAfterDate == null || dispatchAfterDate.isBlank()) {
+            return true;
+        }
+        try {
+            return !java.time.OffsetDateTime.parse(dispatchAfterDate).isAfter(now);
+        } catch (java.time.format.DateTimeParseException e) {
+            return true; // unknown format: let Flipkart decide
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)

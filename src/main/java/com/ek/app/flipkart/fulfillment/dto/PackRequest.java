@@ -22,14 +22,17 @@ public record PackRequest(
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record SubShipment(String subShipment, Dimensions dimensions) {
+    public record SubShipment(String subShipmentId, Dimensions dimensions) {
     }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    public record Dimensions(BigDecimal length, BigDecimal breadth, BigDecimal height, BigDecimal width) {
+    public record Dimensions(BigDecimal length, BigDecimal breadth, BigDecimal height, BigDecimal weight) {
     }
 
-    /** {@code invoiceNumber} may be null only when the seller uses Flipkart auto-invoicing. */
+    /**
+     * {@code invoiceDate} is an ISO date-time with offset. {@code invoiceNumber} may be null only
+     * when the seller uses Flipkart auto-invoicing.
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     public record Invoice(String orderId, String invoiceNumber, String invoiceDate) {
     }

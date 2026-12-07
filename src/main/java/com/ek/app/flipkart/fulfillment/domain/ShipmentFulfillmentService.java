@@ -2,6 +2,7 @@ package com.ek.app.flipkart.fulfillment.domain;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -89,7 +90,7 @@ public class ShipmentFulfillmentService {
         int failed = 0;
         int budget = maxOrdersPerRun;
 
-        for (ShipmentInfo s : budget > 0 ? shipments.searchPreDispatch("PACKED", budget) : List.<ShipmentInfo>of()) {
+        for (ShipmentInfo s : shipments.searchPreDispatch("PACKED", FLIPKART_MAX_PAGE_SIZE)) {
             if (budget-- <= 0) {
                 break;
             }
@@ -100,12 +101,17 @@ public class ShipmentFulfillmentService {
             }
         }
 
-        for (ShipmentInfo s : budget > 0 ? shipments.searchPreDispatch("APPROVED", budget) : List.<ShipmentInfo>of()) {
+        for (ShipmentInfo s : budget > 0 ? shipments.searchPreDispatch("APPROVED", FLIPKART_MAX_PAGE_SIZE) : List.<ShipmentInfo>of()) {
             if (budget <= 0) {
                 break;
             }
             if (s.isOnHold()) {
                 log.info("Shipment {} is on hold, skipping", s.shipmentId());
+                continue;
+            }
+            if (!s.isDueForProcessing(OffsetDateTime.now(IST))) {
+                // Not packable yet; skipping must not use up the budget or the same shipment would block the queue.
+                log.info("Shipment {} is not due until {}, skipping", s.shipmentId(), s.dispatchAfterDate());
                 continue;
             }
             budget--;
@@ -193,9 +199,10 @@ public class ShipmentFulfillmentService {
             orderIds.add(item.orderId());
         }
 
-        String today = LocalDate.now(IST).toString();
+        // Flipkart accepts only a plain date here; date-time values are rejected as "Unable to process JSON".
+        String now = LocalDate.now(IST).toString();
         List<PackRequest.Invoice> invoices = orderIds.stream()
-                .map(orderId -> new PackRequest.Invoice(orderId, null, today))
+                .map(orderId -> new PackRequest.Invoice(orderId, null, now))
                 .toList();
 
         return new PackRequest(s.shipmentId(), s.locationId(), taxItems, subShipments(s), invoices);
@@ -214,7 +221,7 @@ public class ShipmentFulfillmentService {
                 throw new IllegalStateException("no package dimensions for sub-shipment " + sub.subShipmentId());
             }
             out.add(new PackRequest.SubShipment(sub.subShipmentId(),
-                    new PackRequest.Dimensions(d.length(), d.breadth(), d.height(), d.breadth())));
+                    new PackRequest.Dimensions(d.length(), d.breadth(), d.height(), d.weight())));
         }
         if (out.isEmpty()) {
             throw new IllegalStateException("shipment has no sub-shipments");

@@ -74,14 +74,19 @@ class OkHttpFlipkartShipmentClientTest {
         respond(SEARCH_RESPONSE);
 
         List<ShipmentInfo> result = client().searchPreDispatch("APPROVED", 20);
+        String approvedBody = lastBody;
 
         assertEquals("POST", lastMethod);
         assertEquals("/sellers/v3/shipments/filter/", lastUri);
         assertEquals("Bearer tok", lastAuth);
-        JsonNode body = mapper.readTree(lastBody);
+        JsonNode body = mapper.readTree(approvedBody);
         assertEquals("preDispatch", body.at("/filter/type").asText());
         assertEquals("APPROVED", body.at("/filter/states/0").asText());
         assertEquals(20, body.at("/pagination/pageSize").asInt());
+        assertTrue(body.at("/filter/dispatchAfterDate/to").asText().endsWith("+05:30"));
+
+        client().searchPreDispatch("PACKED", 20);
+        assertFalse(mapper.readTree(lastBody).at("/filter").has("dispatchAfterDate"));
 
         assertEquals(1, result.size());
         ShipmentInfo s = result.get(0);
@@ -100,7 +105,7 @@ class OkHttpFlipkartShipmentClientTest {
         PackRequest request = new PackRequest("SH1", "LOC1",
                 List.of(new PackRequest.TaxItem("OI1", new BigDecimal("18"), 2)),
                 List.of(new PackRequest.SubShipment("SS-1", new PackRequest.Dimensions(
-                        new BigDecimal("26"), new BigDecimal("23"), new BigDecimal("4"), new BigDecimal("23")))),
+                        new BigDecimal("26"), new BigDecimal("23"), new BigDecimal("4"), new BigDecimal("0.4")))),
                 List.of(new PackRequest.Invoice("OD1", null, "2026-12-07")));
 
         OperationResult result = client().pack(request);
@@ -113,11 +118,22 @@ class OkHttpFlipkartShipmentClientTest {
         assertEquals("OI1", s.at("/taxItems/0/orderItemId").asText());
         assertEquals(18, s.at("/taxItems/0/taxRate").asInt());
         assertEquals(2, s.at("/taxItems/0/quantity").asInt());
-        assertEquals("SS-1", s.at("/subShipments/0/subShipment").asText());
-        assertEquals(23, s.at("/subShipments/0/dimensions/width").asInt());
+        assertEquals("SS-1", s.at("/subShipments/0/subShipmentId").asText());
+        assertFalse(s.at("/subShipments/0").has("subShipment"));
+        assertEquals(0.4, s.at("/subShipments/0/dimensions/weight").asDouble(), 0.0001);
+        assertFalse(s.at("/subShipments/0/dimensions").has("width"));
         assertEquals("OD1", s.at("/invoices/0/orderId").asText());
         assertEquals("2026-12-07", s.at("/invoices/0/invoiceDate").asText());
         assertFalse(s.at("/invoices/0").has("invoiceNumber"));
+    }
+
+    @Test
+    void readsPerShipmentStatusFieldFromCurrentDocs() {
+        respond("{\"shipments\":[{\"shipmentId\":\"SH1\",\"status\":\"SUCCESS\"}]}");
+        assertTrue(client().markReadyToDispatch("SH1", "LOC1").success());
+
+        respond("{\"shipments\":[{\"shipmentId\":\"SH1\",\"status\":\"FAILURE\",\"errorCode\":\"X\"}]}");
+        assertFalse(client().markReadyToDispatch("SH1", "LOC1").success());
     }
 
     @Test
