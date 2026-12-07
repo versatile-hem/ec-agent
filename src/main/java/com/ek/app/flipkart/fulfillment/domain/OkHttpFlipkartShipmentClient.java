@@ -82,7 +82,7 @@ public class OkHttpFlipkartShipmentClient implements FlipkartShipmentClient {
 
     @Override
     public byte[] downloadLabel(String shipmentId) {
-        byte[] bytes = post("/sellers/v3/shipments/" + shipmentId + "/labelOnly?reprint=true", null);
+        byte[] bytes = post("/sellers/v3/shipments/" + shipmentId + "/labelOnly", null);
         if (bytes.length < PDF_MAGIC.length || !startsWith(bytes, PDF_MAGIC)) {
             throw new FlipkartApiException("Label for " + shipmentId + " is not a PDF", 200);
         }

@@ -163,13 +163,13 @@ class OkHttpFlipkartShipmentClientTest {
     }
 
     @Test
-    void downloadLabelAlwaysUsesReprintAndReturnsPdfBytes() {
+    void downloadLabelIsAFirstTimeDownloadWithoutReprintAndReturnsPdfBytes() {
         response = "%PDF-1.6 fake".getBytes(StandardCharsets.UTF_8);
 
         byte[] bytes = client().downloadLabel("SH1");
 
         assertEquals("POST", lastMethod);
-        assertEquals("/sellers/v3/shipments/SH1/labelOnly?reprint=true", lastUri);
+        assertEquals("/sellers/v3/shipments/SH1/labelOnly", lastUri);
         assertArrayEquals("%PDF-1.6 fake".getBytes(StandardCharsets.UTF_8), bytes);
     }
 

@@ -24,8 +24,9 @@ public interface FlipkartShipmentClient {
     OperationResult pack(PackRequest request);
 
     /**
-     * {@code POST /sellers/v3/shipments/{id}/labelOnly?reprint=true}. Always sent with
-     * {@code reprint=true} so downloading can never pack a shipment as a side effect.
+     * {@code POST /sellers/v3/shipments/{id}/labelOnly} (no {@code reprint}). This first-time download is what
+     * marks the documents as printed; Flipkart refuses ready-to-dispatch (FF_DOCUMENT_NOT_PRINTED) without it.
+     * Only call it for shipments that are already PACKED (pack explicitly first, with invoice details).
      *
      * @return the label PDF bytes
      */
