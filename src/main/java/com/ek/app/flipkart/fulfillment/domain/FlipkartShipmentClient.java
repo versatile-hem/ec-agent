@@ -14,8 +14,11 @@ import com.ek.app.flipkart.fulfillment.dto.ShipmentInfo;
  */
 public interface FlipkartShipmentClient {
 
-    /** {@code POST /sellers/v3/shipments/filter/} for pre-dispatch shipments in {@code state}; first page only. */
-    List<ShipmentInfo> searchPreDispatch(String state, int pageSize);
+    /**
+     * {@code POST /sellers/v3/shipments/filter/} for pre-dispatch shipments in {@code state}, oldest
+     * dispatch-by date first, following pagination until {@code maxResults} shipments are collected.
+     */
+    List<ShipmentInfo> searchPreDispatch(String state, int maxResults);
 
     /** {@code POST /sellers/v3/shipments/labels} (Pack API). Moves the shipment APPROVED -&gt; PACKED. */
     OperationResult pack(PackRequest request);

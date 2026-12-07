@@ -48,6 +48,8 @@ public class ShipmentFulfillmentService {
     private static final ZoneId IST = ZoneId.of("Asia/Kolkata");
     private static final Pattern RATE = Pattern.compile("(\\d+(?:\\.\\d+)?)");
     private static final int FLIPKART_MAX_PAGE_SIZE = 20;
+    /** Shipments scanned per run when looking for ones that are due (not-yet-due ones are skipped for free). */
+    private static final int APPROVED_SCAN_LIMIT = 100;
 
     private final FlipkartShipmentClient shipments;
     private final FlipkartListingService listings;
@@ -101,7 +103,7 @@ public class ShipmentFulfillmentService {
             }
         }
 
-        for (ShipmentInfo s : budget > 0 ? shipments.searchPreDispatch("APPROVED", FLIPKART_MAX_PAGE_SIZE) : List.<ShipmentInfo>of()) {
+        for (ShipmentInfo s : budget > 0 ? shipments.searchPreDispatch("APPROVED", APPROVED_SCAN_LIMIT) : List.<ShipmentInfo>of()) {
             if (budget <= 0) {
                 break;
             }

@@ -27,6 +27,8 @@ import okhttp3.Response;
 public class OkHttpFlipkartShipmentClient implements FlipkartShipmentClient {
 
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
+    private static final int PAGE_SIZE = 20; // Flipkart maximum
+    private static final int MAX_PAGES = 10;
     private static final byte[] PDF_MAGIC = "%PDF".getBytes();
 
     private final String baseUrl;
@@ -42,31 +44,34 @@ public class OkHttpFlipkartShipmentClient implements FlipkartShipmentClient {
     }
 
     @Override
-    public List<ShipmentInfo> searchPreDispatch(String state, int pageSize) {
-        Map<String, Object> filter = new java.util.LinkedHashMap<>();
-        filter.put("type", "preDispatch");
-        filter.put("states", List.of(state));
-        if ("APPROVED".equals(state)) {
-            // Only shipments Flipkart will let us pack now (dispatchAfterDate <= now), so a backlog of
-            // not-yet-due orders cannot fill the page and starve packable ones.
-            filter.put("dispatchAfterDate", Map.of("to",
-                    java.time.OffsetDateTime.now(java.time.ZoneId.of("Asia/Kolkata"))
-                            .truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString()));
-        }
+    public List<ShipmentInfo> searchPreDispatch(String state, int maxResults) {
         Map<String, Object> body = Map.of(
-                "filter", filter,
-                "pagination", Map.of("pageSize", pageSize),
+                "filter", Map.of("type", "preDispatch", "states", List.of(state)),
+                "pagination", Map.of("pageSize", Math.min(Math.max(1, maxResults), PAGE_SIZE)),
                 "sort", Map.of("field", "dispatchByDate", "order", "asc"));
-        JsonNode root = readJson(post("/sellers/v3/shipments/filter/", body));
         List<ShipmentInfo> shipments = new ArrayList<>();
-        for (JsonNode node : root.path("shipments")) {
-            try {
-                shipments.add(mapper.treeToValue(node, ShipmentInfo.class));
-            } catch (IOException e) {
-                log.warn("Skipping unparseable shipment {}: {}", node.path("shipmentId").asText(), e.getMessage());
+        JsonNode page = readJson(post("/sellers/v3/shipments/filter/", body));
+        for (int pages = 1; ; pages++) {
+            for (JsonNode node : page.path("shipments")) {
+                try {
+                    shipments.add(mapper.treeToValue(node, ShipmentInfo.class));
+                } catch (IOException e) {
+                    log.warn("Skipping unparseable shipment {}: {}", node.path("shipmentId").asText(), e.getMessage());
+                }
             }
+            String next = page.path("nextPageUrl").asText("");
+            if (shipments.size() >= maxResults || !page.path("hasMore").asBoolean(false)
+                    || next.isEmpty() || pages >= MAX_PAGES) {
+                break;
+            }
+            page = readJson(get(withSellersPrefix(next)));
         }
-        return shipments;
+        return shipments.size() > maxResults ? shipments.subList(0, maxResults) : shipments;
+    }
+
+    /** Flipkart returns {@code nextPageUrl} as {@code /v3/...} (without the {@code /sellers} the API needs). */
+    private static String withSellersPrefix(String nextPageUrl) {
+        return nextPageUrl.startsWith("/sellers/") ? nextPageUrl : "/sellers" + nextPageUrl;
     }
 
     @Override
@@ -109,24 +114,35 @@ public class OkHttpFlipkartShipmentClient implements FlipkartShipmentClient {
         return OperationResult.failed(shipmentId, "NO_RESULT", "Flipkart response had no entry for the shipment");
     }
 
+    private byte[] get(String path) {
+        return execute(path, false, null);
+    }
+
     private byte[] post(String path, Object body) {
+        return execute(path, true, body);
+    }
+
+    private byte[] execute(String path, boolean isPost, Object body) {
         String token = tokenProvider.getToken();
         if (token == null || token.isBlank()) {
             throw new FlipkartApiException("Flipkart credentials are not configured", 0);
         }
         try {
-            String json = body == null ? "" : mapper.writeValueAsString(body);
-            Request request = new Request.Builder()
+            Request.Builder builder = new Request.Builder()
                     .url(baseUrl + path)
-                    .header("Authorization", "Bearer " + token)
-                    .post(RequestBody.create(json, JSON))
-                    .build();
+                    .header("Authorization", "Bearer " + token);
+            if (isPost) {
+                builder.post(RequestBody.create(body == null ? "" : mapper.writeValueAsString(body), JSON));
+            } else {
+                builder.get();
+            }
+            Request request = builder.build();
             try (Response response = client.newCall(request).execute()) {
                 byte[] bytes = response.body() == null ? new byte[0] : response.body().bytes();
                 if (!response.isSuccessful()) {
                     String text = new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
-                    log.error("Flipkart POST {} failed: {} {}", path, response.code(), abbreviate(text));
-                    throw new FlipkartApiException("Flipkart POST " + stripQuery(path) + " failed with HTTP "
+                    log.error("Flipkart {} {} failed: {} {}", isPost ? "POST" : "GET", stripQuery(path), response.code(), abbreviate(text));
+                    throw new FlipkartApiException("Flipkart " + (isPost ? "POST " : "GET ") + stripQuery(path) + " failed with HTTP "
                             + response.code() + ": " + abbreviate(text), response.code());
                 }
                 return bytes;

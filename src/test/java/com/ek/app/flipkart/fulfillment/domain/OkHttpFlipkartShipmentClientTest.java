@@ -40,6 +40,8 @@ class OkHttpFlipkartShipmentClientTest {
     private volatile String lastBody;
     private volatile int status = 200;
     private volatile byte[] response = new byte[0];
+    private final java.util.Deque<byte[]> queued = new java.util.concurrent.ConcurrentLinkedDeque<>();
+    private final List<String> requests = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     @BeforeEach
     void start() throws IOException {
@@ -49,8 +51,10 @@ class OkHttpFlipkartShipmentClientTest {
             lastUri = ex.getRequestURI().toString();
             lastAuth = ex.getRequestHeaders().getFirst("Authorization");
             lastBody = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            ex.sendResponseHeaders(status, response.length);
-            ex.getResponseBody().write(response);
+            requests.add(lastMethod + " " + lastUri);
+            byte[] out = queued.isEmpty() ? response : queued.poll();
+            ex.sendResponseHeaders(status, out.length);
+            ex.getResponseBody().write(out);
             ex.close();
         });
         server.start();
@@ -75,6 +79,7 @@ class OkHttpFlipkartShipmentClientTest {
 
         List<ShipmentInfo> result = client().searchPreDispatch("APPROVED", 20);
         String approvedBody = lastBody;
+        assertFalse(approvedBody.contains("dispatchAfterDate"));
 
         assertEquals("POST", lastMethod);
         assertEquals("/sellers/v3/shipments/filter/", lastUri);
@@ -83,10 +88,6 @@ class OkHttpFlipkartShipmentClientTest {
         assertEquals("preDispatch", body.at("/filter/type").asText());
         assertEquals("APPROVED", body.at("/filter/states/0").asText());
         assertEquals(20, body.at("/pagination/pageSize").asInt());
-        assertTrue(body.at("/filter/dispatchAfterDate/to").asText().endsWith("+05:30"));
-
-        client().searchPreDispatch("PACKED", 20);
-        assertFalse(mapper.readTree(lastBody).at("/filter").has("dispatchAfterDate"));
 
         assertEquals(1, result.size());
         ShipmentInfo s = result.get(0);
@@ -97,6 +98,19 @@ class OkHttpFlipkartShipmentClientTest {
         assertEquals("OD1", s.orderItems().get(0).orderId());
         assertEquals("SS-1", s.subShipments().get(0).subShipmentId());
         assertEquals(0, new BigDecimal("26").compareTo(s.subShipments().get(0).packages().get(0).dimensions().length()));
+    }
+
+    @Test
+    void searchFollowsPaginationWithSellersPrefixedGetAndStopsAtMaxResults() {
+        queued.add(("{\"hasMore\":true,\"nextPageUrl\":\"/v3/shipments/filter?next_token=abc\","
+                + "\"shipments\":[{\"shipmentId\":\"A1\"},{\"shipmentId\":\"A2\"}]}").getBytes(StandardCharsets.UTF_8));
+        queued.add("{\"hasMore\":true,\"nextPageUrl\":\"/v3/shipments/filter?next_token=def\",\"shipments\":[{\"shipmentId\":\"B1\"}]}"
+                .getBytes(StandardCharsets.UTF_8));
+
+        List<ShipmentInfo> result = client().searchPreDispatch("APPROVED", 3);
+
+        assertEquals(List.of("A1", "A2", "B1"), result.stream().map(ShipmentInfo::shipmentId).toList());
+        assertEquals(List.of("POST /sellers/v3/shipments/filter/", "GET /sellers/v3/shipments/filter?next_token=abc"), requests);
     }
 
     @Test

@@ -74,7 +74,7 @@ class ShipmentFulfillmentServiceTest {
     }
 
     private void approved(ShipmentInfo... s) {
-        when(client.searchPreDispatch("APPROVED", 20)).thenReturn(List.of(s));
+        when(client.searchPreDispatch("APPROVED", 100)).thenReturn(List.of(s));
     }
 
     private void packed(ShipmentInfo... s) {
@@ -122,7 +122,7 @@ class ShipmentFulfillmentServiceTest {
     @Test
     void ordersSettingLimitsHowManyApprovedShipmentsArePacked() {
         ShipmentFulfillmentService capped = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true);
-        when(client.searchPreDispatch("APPROVED", 20))
+        when(client.searchPreDispatch("APPROVED", 100))
                 .thenReturn(List.of(shipment("SH1", false, "sku-a"), shipment("SH2", false, "sku-a")));
 
         capped.runOnce();
@@ -133,7 +133,7 @@ class ShipmentFulfillmentServiceTest {
     @Test
     void shipmentNotYetDueDoesNotUseUpTheBudgetOrBlockLaterShipments() {
         ShipmentFulfillmentService capped = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true);
-        when(client.searchPreDispatch("APPROVED", 20)).thenReturn(List.of(
+        when(client.searchPreDispatch("APPROVED", 100)).thenReturn(List.of(
                 shipment("EARLY", false, "sku-a", "2099-01-01T00:00:00.000+05:30"),
                 shipment("SH1", false, "sku-a")));
 
@@ -186,7 +186,7 @@ class ShipmentFulfillmentServiceTest {
         verify(client, never()).markReadyToDispatch(anyString(), anyString());
 
         // Next tick: Flipkart now lists it as PACKED, printer works again.
-        when(client.searchPreDispatch("APPROVED", 20)).thenReturn(List.of());
+        when(client.searchPreDispatch("APPROVED", 100)).thenReturn(List.of());
         packed(shipment("SH1", false, "sku-a"));
         when(printer.printPdf(PDF)).thenReturn(true);
 
