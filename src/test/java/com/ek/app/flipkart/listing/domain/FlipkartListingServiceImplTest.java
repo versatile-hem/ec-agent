@@ -42,7 +42,7 @@ class FlipkartListingServiceImplTest {
     @BeforeEach
     void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-        server.createContext("/listings/v3/details", ex -> {
+        server.createContext("/sellers/listings/v3/details", ex -> {
             authHeaders.add(ex.getRequestHeaders().getFirst("Authorization"));
             String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
             receivedBatches.add(toList(mapper.readTree(body).get("sku_ids")));
@@ -66,7 +66,7 @@ class FlipkartListingServiceImplTest {
     }
 
     private FlipkartListingServiceImpl service(String token) {
-        return new FlipkartListingServiceImpl("http://127.0.0.1:" + server.getAddress().getPort(), token);
+        return new FlipkartListingServiceImpl("http://127.0.0.1:" + server.getAddress().getPort(), () -> token);
     }
 
     @Test

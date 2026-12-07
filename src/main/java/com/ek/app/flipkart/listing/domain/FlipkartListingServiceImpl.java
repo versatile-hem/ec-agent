@@ -30,19 +30,19 @@ import okhttp3.Response;
 @Slf4j
 public class FlipkartListingServiceImpl implements FlipkartListingService {
 
-    private static final String DETAILS_PATH = "/listings/v3/details";
+    private static final String DETAILS_PATH = "/sellers/listings/v3/details";
     private static final MediaType JSON = MediaType.parse("application/json; charset=utf-8");
 
     private final String baseUrl;
-    private final String token;
+    private final FlipkartTokenProvider tokenProvider;
     private final OkHttpClient client = new OkHttpClient();
     private final ObjectMapper mapper = new ObjectMapper();
 
     public FlipkartListingServiceImpl(
             @Value("${flipkart.api.base}") String baseUrl,
-            @Value("${flipkart.api.token:}") String token) {
+            FlipkartTokenProvider tokenProvider) {
         this.baseUrl = baseUrl;
-        this.token = token;
+        this.tokenProvider = tokenProvider;
     }
 
     @Override
@@ -51,9 +51,10 @@ public class FlipkartListingServiceImpl implements FlipkartListingService {
         if (skus.isEmpty()) {
             throw new IllegalArgumentException("At least one SKU id is required");
         }
+        String token = tokenProvider.getToken();
         if (token == null || token.isBlank()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Flipkart API token is not configured (FLIPKART_TOKEN)");
+                    "Flipkart credentials are not configured (FLIPKART_APP_ID/FLIPKART_APP_SECRET or FLIPKART_TOKEN)");
         }
 
         Map<String, ListingDetail> available = new LinkedHashMap<>();
@@ -62,7 +63,7 @@ public class FlipkartListingServiceImpl implements FlipkartListingService {
 
         for (int i = 0; i < skus.size(); i += MAX_SKUS_PER_REQUEST) {
             List<String> batch = skus.subList(i, Math.min(i + MAX_SKUS_PER_REQUEST, skus.size()));
-            JsonNode root = post(batch);
+            JsonNode root = post(batch, token);
             readAvailable(root.path("available"), available);
             readStrings(root.path("unavailable"), unavailable);
             readStrings(root.path("invalid"), invalid);
@@ -70,7 +71,7 @@ public class FlipkartListingServiceImpl implements FlipkartListingService {
         return new ListingDetailsResponse(available, unavailable, invalid);
     }
 
-    private JsonNode post(List<String> batch) {
+    private JsonNode post(List<String> batch, String token) {
         String payload;
         try {
             payload = mapper.writeValueAsString(Map.of("sku_ids", batch));
