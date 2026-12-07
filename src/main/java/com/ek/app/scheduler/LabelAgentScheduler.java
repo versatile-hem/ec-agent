@@ -91,8 +91,9 @@ public class LabelAgentScheduler implements SchedulingConfigurer {
 
     @Override
     public void configureTasks(ScheduledTaskRegistrar registrar) {
-        log.info("Fulfilment agent ENABLED: runs every {} (first run in {}), max {} order(s) per run",
-                interval, initialDelay, fulfillmentService.getMaxOrdersPerRun());
+        log.info("Fulfilment agent ENABLED: runs every {} (first run at {}), max {} order(s) per run",
+                interval, java.time.ZonedDateTime.now().plus(initialDelay).truncatedTo(java.time.temporal.ChronoUnit.SECONDS),
+                fulfillmentService.getMaxOrdersPerRun());
         registrar.addFixedDelayTask(new FixedDelayTask(this::processPendingShipments, interval, initialDelay));
     }
 
@@ -103,6 +104,10 @@ public class LabelAgentScheduler implements SchedulingConfigurer {
         } catch (Exception e) {
             log.error("Agent run failed", e);
             notificationService.notifyAdmin("Agent run failed: " + e.getMessage());
+        } finally {
+            // Fixed-delay: the next run starts one interval after this one finishes.
+            log.info("Next agent run at {} (in {})",
+                    java.time.ZonedDateTime.now().plus(interval).truncatedTo(java.time.temporal.ChronoUnit.SECONDS), interval);
         }
     }
 }
