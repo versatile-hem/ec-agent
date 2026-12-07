@@ -1,6 +1,9 @@
 package com.ek.app.flipkart.fulfillment.domain;
 
+import java.io.IOException;
 import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
@@ -35,7 +38,9 @@ import lombok.extern.slf4j.Slf4j;
  * <ol>
  * <li>resume PACKED shipments (a previous run packed them but did not finish);</li>
  * <li>pack APPROVED shipments (Flipkart's "accept": invoice + tax + dimensions);</li>
- * <li>for each: download label, print on the TSC printer, mark ready to dispatch.</li>
+ * <li>for each: download the label and save it to the label folder;</li>
+ * <li>once all labels are collected, send them to the TSC printer in one batch print;</li>
+ * <li>mark each printed shipment ready to dispatch.</li>
  * </ol>
  * Flipkart's own shipment state is the source of truth, so a failed step is simply
  * retried on the next tick. The one thing Flipkart cannot tell us is whether a
@@ -60,6 +65,7 @@ public class ShipmentFulfillmentService {
     private final int labelAttempts;
     private final long labelRetryDelayMs;
     private final boolean autoInvoicing;
+    private final Path labelDir;
 
     /** Shipments whose label was printed but not yet dispatched. */
     private final Set<String> printed = ConcurrentHashMap.newKeySet();
@@ -73,7 +79,21 @@ public class ShipmentFulfillmentService {
             NotificationService notifications,
             int maxOrdersPerRun,
             boolean autoInvoicing) {
-        this(shipments, listings, printer, notifications, maxOrdersPerRun, autoInvoicing, 1, 0);
+        this(shipments, listings, printer, notifications, maxOrdersPerRun, autoInvoicing, 1, 0,
+                System.getProperty("java.io.tmpdir") + "/ec-agent-labels");
+    }
+
+    ShipmentFulfillmentService(
+            FlipkartShipmentClient shipments,
+            FlipkartListingService listings,
+            PrinterService printer,
+            NotificationService notifications,
+            int maxOrdersPerRun,
+            boolean autoInvoicing,
+            int labelAttempts,
+            long labelRetryDelayMs) {
+        this(shipments, listings, printer, notifications, maxOrdersPerRun, autoInvoicing, labelAttempts,
+                labelRetryDelayMs, System.getProperty("java.io.tmpdir") + "/ec-agent-labels");
     }
 
     @Autowired
@@ -85,7 +105,9 @@ public class ShipmentFulfillmentService {
             @Value("${agent.orders:1}") int maxOrdersPerRun,
             @Value("${agent.auto-invoicing:true}") boolean autoInvoicing,
             @Value("${agent.label-attempts:8}") int labelAttempts,
-            @Value("${agent.label-retry-delay-ms:3000}") long labelRetryDelayMs) {
+            @Value("${agent.label-retry-delay-ms:3000}") long labelRetryDelayMs,
+            @Value("${agent.label-dir:labels}") String labelDir) {
+        this.labelDir = Path.of(labelDir);
         this.labelAttempts = Math.max(1, labelAttempts);
         this.labelRetryDelayMs = Math.max(0, labelRetryDelayMs);
         this.shipments = shipments;
@@ -104,19 +126,21 @@ public class ShipmentFulfillmentService {
         return maxOrdersPerRun;
     }
 
+    /** A packed shipment whose label is ready (file saved) and waits for the batch print. */
+    private record Pending(ShipmentInfo shipment, Path file) {
+    }
+
     public RunSummary runOnce() {
         int packed = 0;
-        int dispatched = 0;
         int failed = 0;
         int budget = maxOrdersPerRun;
+        List<Pending> pending = new ArrayList<>();
 
         for (ShipmentInfo s : shipments.searchPreDispatch("PACKED", FLIPKART_MAX_PAGE_SIZE)) {
             if (budget-- <= 0) {
                 break;
             }
-            if (finish(s)) {
-                dispatched++;
-            } else {
+            if (!collect(s, pending)) {
                 failed++;
             }
         }
@@ -140,12 +164,13 @@ public class ShipmentFulfillmentService {
                 continue;
             }
             packed++;
-            if (finish(s)) {
-                dispatched++;
-            } else {
+            if (!collect(s, pending)) {
                 failed++;
             }
         }
+
+        int dispatched = printAndDispatch(pending);
+        failed += pending.size() - dispatched;
         log.info("Fulfilment run done: packed={}, dispatched={}, failed={}", packed, dispatched, failed);
         return new RunSummary(packed, dispatched, failed);
     }
@@ -164,28 +189,84 @@ public class ShipmentFulfillmentService {
         }
     }
 
-    /** Label -&gt; print -&gt; dispatch for a shipment that is already PACKED. */
-    private boolean finish(ShipmentInfo s) {
+    /**
+     * Downloads the label of a PACKED shipment and saves it to the label folder; the print happens later,
+     * once for the whole batch. A shipment already printed (only its dispatch failed) is queued for dispatch only.
+     */
+    private boolean collect(ShipmentInfo s, List<Pending> pending) {
         String id = s.shipmentId();
         try {
-            if (!printed.contains(id)) {
-                byte[] label = downloadLabelWithRetry(id);
-                if (!printer.printPdf(label)) {
-                    return fail(id, "Printing failed", "printer did not accept the label");
-                }
-                printed.add(id);
+            if (printed.contains(id)) {
+                pending.add(new Pending(s, null));
+                return true;
             }
-            OperationResult result = shipments.markReadyToDispatch(id, s.locationId());
-            if (!result.success()) {
-                return fail(id, "Marked printed but dispatch failed", result.describe());
-            }
-            printed.remove(id);
-            alerted.remove(id);
-            log.info("Shipment {} is ready to dispatch", id);
+            byte[] label = downloadLabelWithRetry(id);
+            pending.add(new Pending(s, saveLabel(id, label)));
             return true;
         } catch (RuntimeException e) {
-            return fail(id, "Label/dispatch failed", e.getMessage());
+            return fail(id, "Label download failed", e.getMessage());
         }
+    }
+
+    private Path saveLabel(String shipmentId, byte[] label) {
+        try {
+            Path dir = labelDir.resolve(LocalDate.now(IST).toString());
+            Files.createDirectories(dir);
+            Path file = dir.resolve(shipmentId + ".pdf");
+            Files.write(file, label);
+            log.info("Saved label {}", file.toAbsolutePath());
+            return file;
+        } catch (IOException e) {
+            throw new IllegalStateException("could not save label: " + e.getMessage(), e);
+        }
+    }
+
+    /** Prints all collected labels in one batch, then marks each ready to dispatch. @return how many were dispatched */
+    private int printAndDispatch(List<Pending> pending) {
+        if (pending.isEmpty()) {
+            return 0;
+        }
+        List<Pending> toPrint = pending.stream().filter(p -> p.file() != null).toList();
+        if (!toPrint.isEmpty()) {
+            log.info("Printing {} label(s) in one batch", toPrint.size());
+            List<byte[]> pdfs = new ArrayList<>();
+            try {
+                for (Pending p : toPrint) {
+                    pdfs.add(Files.readAllBytes(p.file()));
+                }
+            } catch (IOException e) {
+                toPrint.forEach(p -> fail(p.shipment().shipmentId(), "Printing failed", "cannot read saved label: " + e.getMessage()));
+                return 0;
+            }
+            if (!printer.printPdfs(pdfs)) {
+                // Shipments stay PACKED; the next run downloads and prints them again.
+                toPrint.forEach(p -> fail(p.shipment().shipmentId(), "Printing failed", "printer did not accept the labels"));
+                return dispatchAll(pending.stream().filter(p -> p.file() == null).toList());
+            }
+            toPrint.forEach(p -> printed.add(p.shipment().shipmentId()));
+        }
+        return dispatchAll(pending);
+    }
+
+    private int dispatchAll(List<Pending> items) {
+        int dispatched = 0;
+        for (Pending p : items) {
+            String id = p.shipment().shipmentId();
+            try {
+                OperationResult result = shipments.markReadyToDispatch(id, p.shipment().locationId());
+                if (!result.success()) {
+                    fail(id, "Marked printed but dispatch failed", result.describe());
+                    continue;
+                }
+                printed.remove(id);
+                alerted.remove(id);
+                dispatched++;
+                log.info("Shipment {} is ready to dispatch", id);
+            } catch (RuntimeException e) {
+                fail(id, "Dispatch failed", e.getMessage());
+            }
+        }
+        return dispatched;
     }
 
     /**

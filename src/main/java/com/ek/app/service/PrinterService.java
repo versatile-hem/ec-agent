@@ -48,7 +48,12 @@ public class PrinterService {
 
     /** @return true when the job was handed to the printer */
     public boolean printPdf(byte[] pdfBytes) {
-        try (PDDocument document = PDDocument.load(pdfBytes)) {
+        return printPdfs(java.util.List.of(pdfBytes));
+    }
+
+    /** Prints several label PDFs as ONE print job (one page per label). @return true when the job was handed to the printer */
+    public boolean printPdfs(java.util.List<byte[]> pdfs) {
+        try (PDDocument document = merge(pdfs)) {
             PrintService service = findPrintService(printerName);
             if (service == null) {
                 log.error("Printer not found: {}", printerName);
@@ -56,13 +61,29 @@ public class PrinterService {
             }
             PrinterJob job = PrinterJob.getPrinterJob();
             job.setPrintService(service);
-            job.setJobName("Flipkart label");
+            job.setJobName("Flipkart labels");
             job.setPrintable(new PdfLabelPrintable(document, dpi), pageFormat(job));
             job.print();
             return true;
         } catch (Exception e) {
             log.error("Printing failed", e);
             return false;
+        }
+    }
+
+    private static PDDocument merge(java.util.List<byte[]> pdfs) throws IOException {
+        PDDocument merged = new PDDocument();
+        org.apache.pdfbox.multipdf.PDFMergerUtility merger = new org.apache.pdfbox.multipdf.PDFMergerUtility();
+        try {
+            for (byte[] pdf : pdfs) {
+                try (PDDocument d = PDDocument.load(pdf)) {
+                    merger.appendDocument(merged, d);
+                }
+            }
+            return merged;
+        } catch (IOException | RuntimeException e) {
+            merged.close();
+            throw e;
         }
     }
 

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
@@ -57,7 +58,7 @@ class ShipmentFulfillmentServiceTest {
                 .thenReturn(new ListingDetailsResponse(Map.of("sku-a", detail), List.of(), List.of()));
         when(client.pack(any())).thenReturn(OperationResult.ok("SH1"));
         when(client.downloadLabel("SH1")).thenReturn(PDF);
-        when(printer.printPdf(PDF)).thenReturn(true);
+        when(printer.printPdfs(anyList())).thenReturn(true);
         when(client.markReadyToDispatch("SH1", "LOC1")).thenReturn(OperationResult.ok("SH1"));
     }
 
@@ -92,7 +93,7 @@ class ShipmentFulfillmentServiceTest {
         ArgumentCaptor<PackRequest> pack = ArgumentCaptor.forClass(PackRequest.class);
         order.verify(client).pack(pack.capture());
         order.verify(client).downloadLabel("SH1");
-        order.verify(printer).printPdf(PDF);
+        order.verify(printer).printPdfs(anyList());
         order.verify(client).markReadyToDispatch("SH1", "LOC1");
 
         PackRequest r = pack.getValue();
@@ -219,7 +220,7 @@ class ShipmentFulfillmentServiceTest {
     @Test
     void printFailureLeavesShipmentPackedAndNextRunResumesIt() {
         approved(shipment("SH1", false, "sku-a"));
-        when(printer.printPdf(PDF)).thenReturn(false);
+        when(printer.printPdfs(anyList())).thenReturn(false);
 
         service.runOnce();
         verify(client, never()).markReadyToDispatch(anyString(), anyString());
@@ -227,7 +228,7 @@ class ShipmentFulfillmentServiceTest {
         // Next tick: Flipkart now lists it as PACKED, printer works again.
         when(client.searchPreDispatch("APPROVED", 100)).thenReturn(List.of());
         packed(shipment("SH1", false, "sku-a"));
-        when(printer.printPdf(PDF)).thenReturn(true);
+        when(printer.printPdfs(anyList())).thenReturn(true);
 
         var summary = service.runOnce();
 
@@ -247,7 +248,7 @@ class ShipmentFulfillmentServiceTest {
         var second = service.runOnce();
 
         assertEquals(1, second.dispatched());
-        verify(printer, times(1)).printPdf(PDF);
+        verify(printer, times(1)).printPdfs(anyList());
         verify(client, times(2)).markReadyToDispatch("SH1", "LOC1");
     }
 
@@ -266,5 +267,26 @@ class ShipmentFulfillmentServiceTest {
     void manualInvoicingIsRefusedBecauseNoInvoiceNumberSourceExists() {
         ShipmentFulfillmentService manual = new ShipmentFulfillmentService(client, listings, printer, notifications, 20, false);
         assertThrows(IllegalStateException.class, () -> manual.buildPackRequest(shipment("SH1", false, "sku-a")));
+    }
+
+    @Test
+    void labelsOfAllShipmentsAreCollectedThenPrintedInOneBatchBeforeAnyDispatch() {
+        approved(shipment("SH1", false, "sku-a"), shipment("SH2", false, "sku-a"));
+        byte[] pdf2 = "%PDF-2".getBytes();
+        when(client.pack(any())).thenReturn(OperationResult.ok("SH1"));
+        when(client.downloadLabel("SH2")).thenReturn(pdf2);
+        when(printer.printPdfs(anyList())).thenReturn(true);
+        when(client.markReadyToDispatch("SH2", "LOC1")).thenReturn(OperationResult.ok("SH2"));
+
+        var summary = service.runOnce();
+
+        assertEquals(2, summary.dispatched());
+        InOrder order = inOrder(client, printer);
+        order.verify(client).downloadLabel("SH1");
+        order.verify(client).downloadLabel("SH2");
+        order.verify(printer).printPdfs(argThat(l -> l.size() == 2 && java.util.Arrays.equals(l.get(0), PDF) && java.util.Arrays.equals(l.get(1), pdf2)));
+        order.verify(client).markReadyToDispatch("SH1", "LOC1");
+        order.verify(client).markReadyToDispatch("SH2", "LOC1");
+        verify(printer, times(1)).printPdfs(anyList());
     }
 }
