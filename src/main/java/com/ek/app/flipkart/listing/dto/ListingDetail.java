@@ -3,6 +3,7 @@ package com.ek.app.flipkart.listing.dto;
 import java.math.BigDecimal;
 import java.util.List;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -34,7 +35,8 @@ public record ListingDetail(
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Price(
             BigDecimal mrp,
-            @JsonProperty("flipkart_selling_price") BigDecimal flipkartSellingPrice,
+            // Docs say "flipkart_selling_price"; the live API sends "selling_price".
+            @JsonProperty("flipkart_selling_price") @JsonAlias("selling_price") BigDecimal flipkartSellingPrice,
             String currency) {
     }
 

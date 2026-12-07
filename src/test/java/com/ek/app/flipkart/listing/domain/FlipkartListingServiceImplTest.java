@@ -86,6 +86,13 @@ class FlipkartListingServiceImplTest {
     }
 
     @Test
+    void readsSellingPriceFromLiveApiFieldName() {
+        responseBody = "{\"available\":{\"S\":{\"price\":{\"mrp\":259,\"selling_price\":136,\"currency\":\"INR\"}}}}";
+        var d = service("tok").getListingDetails(List.of("S")).available().get("S");
+        assertEquals("136", d.price().flipkartSellingPrice().toPlainString());
+    }
+
+    @Test
     void batchesInTensAndDeduplicates() {
         List<String> skus = new ArrayList<>(IntStream.rangeClosed(1, 23).mapToObj(i -> "S" + i).toList());
         skus.add("S1");
