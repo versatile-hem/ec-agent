@@ -46,13 +46,51 @@ public class PrinterService {
     @Value("${printer.dpi:203}")
     private int dpi;
 
+    /** A print job that is not handed to the driver within this time is given up (a paused or offline printer can block forever). */
+    @Value("${printer.timeout-seconds:120}")
+    private long timeoutSeconds = 120;
+
     /** @return true when the job was handed to the printer */
     public boolean printPdf(byte[] pdfBytes) {
         return printPdfs(java.util.List.of(pdfBytes));
     }
 
-    /** Prints several label PDFs as ONE print job (one page per label). @return true when the job was handed to the printer */
+    /**
+     * Prints several label PDFs as ONE print job (one page per label). @return true when the job was handed to the
+     * printer. Gives up after {@code printer.timeout-seconds} so a stuck printer cannot freeze the agent: the
+     * shipments then stay PACKED and the next run tries again.
+     */
     public boolean printPdfs(java.util.List<byte[]> pdfs) {
+        return runWithTimeout(() -> doPrint(pdfs), java.time.Duration.ofSeconds(timeoutSeconds));
+    }
+
+    /** Runs the task on its own daemon thread; false on timeout, interruption or failure. */
+    static boolean runWithTimeout(java.util.concurrent.Callable<Boolean> task, java.time.Duration timeout) {
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "label-print");
+            t.setDaemon(true);
+            return t;
+        });
+        java.util.concurrent.Future<Boolean> future = executor.submit(task);
+        try {
+            return future.get(timeout.toMillis(), java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (java.util.concurrent.TimeoutException e) {
+            future.cancel(true);
+            log.error("Printing did not finish within {} seconds - the printer may be offline, paused or out of paper. "
+                    + "Check the print queue; the labels will be tried again on the next run", timeout.toSeconds());
+            return false;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return false;
+        } catch (java.util.concurrent.ExecutionException e) {
+            log.error("Printing failed", e.getCause());
+            return false;
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    private boolean doPrint(java.util.List<byte[]> pdfs) {
         try (PDDocument document = merge(pdfs)) {
             PrintService service = findPrintService(printerName);
             if (service == null) {

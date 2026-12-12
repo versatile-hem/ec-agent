@@ -56,6 +56,8 @@ public class ShipmentFulfillmentService {
     private static final int FLIPKART_MAX_PAGE_SIZE = 20;
     /** Shipments scanned per run when looking for ones that are due (not-yet-due ones are skipped for free). */
     private static final int APPROVED_SCAN_LIMIT = 100;
+    /** After this many failed shipments a run stops trying more, so a broken day does not hammer Flipkart. */
+    private static final int MAX_FAILURES_PER_RUN = 5;
 
     private final FlipkartShipmentClient shipments;
     private final FlipkartListingService listings;
@@ -136,17 +138,22 @@ public class ShipmentFulfillmentService {
         int budget = maxOrdersPerRun;
         List<Pending> pending = new ArrayList<>();
 
-        for (ShipmentInfo s : shipments.searchPreDispatch("PACKED", FLIPKART_MAX_PAGE_SIZE)) {
-            if (budget-- <= 0) {
+        // A shipment that failed before is retried every run, but behind the healthy ones, and a failure does not
+        // use up the budget: otherwise one stuck shipment would block all new orders (e.g. with agent.orders=1).
+        for (ShipmentInfo s : failedLast(shipments.searchPreDispatch("PACKED", FLIPKART_MAX_PAGE_SIZE))) {
+            if (budget <= 0 || failed >= MAX_FAILURES_PER_RUN) {
                 break;
             }
-            if (!collect(s, pending)) {
+            if (collect(s, pending)) {
+                budget--;
+            } else {
                 failed++;
             }
         }
 
-        for (ShipmentInfo s : budget > 0 ? shipments.searchPreDispatch("APPROVED", APPROVED_SCAN_LIMIT) : List.<ShipmentInfo>of()) {
-            if (budget <= 0) {
+        boolean tryApproved = budget > 0 && failed < MAX_FAILURES_PER_RUN;
+        for (ShipmentInfo s : tryApproved ? failedLast(shipments.searchPreDispatch("APPROVED", APPROVED_SCAN_LIMIT)) : List.<ShipmentInfo>of()) {
+            if (budget <= 0 || failed >= MAX_FAILURES_PER_RUN) {
                 break;
             }
             if (s.isOnHold()) {
@@ -158,11 +165,11 @@ public class ShipmentFulfillmentService {
                 log.info("Shipment {} is not due until {}, skipping", s.shipmentId(), s.dispatchAfterDate());
                 continue;
             }
-            budget--;
             if (!pack(s)) {
                 failed++;
                 continue;
             }
+            budget--;
             packed++;
             if (!collect(s, pending)) {
                 failed++;
@@ -173,6 +180,13 @@ public class ShipmentFulfillmentService {
         failed += pending.size() - dispatched;
         log.info("Fulfilment run done: packed={}, dispatched={}, failed={}", packed, dispatched, failed);
         return new RunSummary(packed, dispatched, failed);
+    }
+
+    /** Same order, except shipments that already failed (and were alerted) go to the back. */
+    private List<ShipmentInfo> failedLast(List<ShipmentInfo> list) {
+        List<ShipmentInfo> sorted = new ArrayList<>(list);
+        sorted.sort(Comparator.comparing(x -> alerted.contains(x.shipmentId()))); // stable: false first
+        return sorted;
     }
 
     private boolean pack(ShipmentInfo s) {

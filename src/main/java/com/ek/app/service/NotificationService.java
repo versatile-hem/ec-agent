@@ -1,11 +1,17 @@
 package com.ek.app.service;
 
+import java.util.List;
+
+import jakarta.mail.MessagingException;
+import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -53,6 +59,33 @@ public class NotificationService {
             return "TEST MAIL SENT to " + recipients;
         } catch (Exception e) {
             return "TEST MAIL FAILED: " + e.getMessage();
+        }
+    }
+
+    /**
+     * Sends an email with one attachment. Unlike {@link #notifyAdmin} this throws on failure, so the caller
+     * knows the mail did not go out.
+     */
+    public void sendWithAttachment(List<String> to, String subject, String text, String fileName, byte[] content) {
+        JavaMailSender sender = mailSender.getIfAvailable();
+        if (sender == null || mailUsername.isBlank()) {
+            throw new IllegalStateException("Mail is not configured: set MAIL_USERNAME and MAIL_PASSWORD (Gmail app password)");
+        }
+        if (to == null || to.isEmpty()) {
+            throw new IllegalStateException("No recipients configured");
+        }
+        try {
+            MimeMessage message = sender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(mailUsername);
+            helper.setTo(to.toArray(new String[0]));
+            helper.setSubject(subject);
+            helper.setText(text);
+            helper.addAttachment(fileName, new ByteArrayResource(content));
+            sender.send(message);
+            log.info("Email '{}' sent to {} with attachment {}", subject, to, fileName);
+        } catch (MessagingException e) {
+            throw new IllegalStateException("Could not build the email: " + e.getMessage(), e);
         }
     }
 
