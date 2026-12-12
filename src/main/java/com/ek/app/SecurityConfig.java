@@ -37,7 +37,8 @@ public class SecurityConfig {
                         "/swagger-ui.html",
                         "/v3/api-docs/**",
                         "/api-docs/**",
-                        "/api/auth/login")
+                        "/api/auth/login",
+                        "/mcp", "/mcp/**") // MCP server checks its own X-MCP-Key header
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/products/**").hasAnyRole("ADMIN", "OPERATION_MANAGER")
                 .requestMatchers(HttpMethod.POST, "/api/products/**").hasRole("ADMIN")

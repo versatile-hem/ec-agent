@@ -21,7 +21,7 @@ public class LabelAgentScheduler {
     private final PrinterService printerService;
     private final NotificationService notificationService;
 
-    @Scheduled(cron = "${agent.poll.cron}")
+    @Scheduled(cron = "${agent.poll.cron:-}") // "-" = off until agent.poll.cron is set
     public void processPendingShipments() {
         log.info("Agent run - fetching pending label shipments");
         try {
