@@ -52,12 +52,12 @@ public class PnlChannelLine {
     private int dispatchedUnits;
     private int netUnits;
 
-    @Column(precision = 14, scale = 2) private BigDecimal salesAmount = BigDecimal.ZERO;
-    @Column(precision = 14, scale = 2) private BigDecimal marketplaceFees = BigDecimal.ZERO;
-    @Column(precision = 14, scale = 2) private BigDecimal settlementAmount = BigDecimal.ZERO;
-    @Column(precision = 14, scale = 2) private BigDecimal taxCredits = BigDecimal.ZERO;
-    @Column(precision = 14, scale = 2) private BigDecimal pendingAmount = BigDecimal.ZERO;
-    @Column(precision = 14, scale = 2) private BigDecimal adsAmount = BigDecimal.ZERO;
+    @Column(precision = 14, scale = 4) private BigDecimal salesAmount = BigDecimal.ZERO;
+    @Column(precision = 14, scale = 4) private BigDecimal marketplaceFees = BigDecimal.ZERO;
+    @Column(precision = 14, scale = 4) private BigDecimal settlementAmount = BigDecimal.ZERO;
+    @Column(precision = 14, scale = 4) private BigDecimal taxCredits = BigDecimal.ZERO;
+    @Column(precision = 14, scale = 4) private BigDecimal pendingAmount = BigDecimal.ZERO;
+    @Column(precision = 14, scale = 4) private BigDecimal adsAmount = BigDecimal.ZERO;
 
     private boolean adsIncludesGst;
 }
