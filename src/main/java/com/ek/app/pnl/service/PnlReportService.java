@@ -19,6 +19,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ek.app.pnl.db.ChannelSkuMap;
 import com.ek.app.pnl.db.ChannelSkuMapRepository;
@@ -73,7 +74,7 @@ public class PnlReportService {
             BigDecimal salesAmount, BigDecimal settlement, BigDecimal taxCredits, BigDecimal ads,
             BigDecimal outputGst, BigDecimal productCost, BigDecimal returnLoss, BigDecimal perUnitExpenses,
             BigDecimal fixedExpenseShare, BigDecimal profit, BigDecimal profitPerUnit, BigDecimal marginPercent,
-            List<String> issues) {
+            BigDecimal gstRate, List<String> issues) {
     }
 
     public record ProductPnl(
@@ -194,7 +195,7 @@ public class PnlReportService {
                     r2(returnLoss), r2(perUnit), r2(fixedShare), r2(profit),
                     a.net > 0 ? r2(profit.divide(BigDecimal.valueOf(a.net), 4, RoundingMode.HALF_UP)) : null,
                     a.sales.signum() > 0 ? r2(profit.multiply(HUNDRED).divide(a.sales, 4, RoundingMode.HALF_UP)) : null,
-                    issues);
+                    r2(gstRate), issues);
             listings.add(lp);
             if (!issues.isEmpty()) {
                 Map<String, Object> m = new LinkedHashMap<>();
@@ -279,6 +280,39 @@ public class PnlReportService {
         return new Report(month, summary, byChannel, listings, productList, attention, uploads, settings);
     }
 
+    // ------------------------------------------------------------------ GST columns
+
+    /**
+     * Stores the sale GST % and the GST amount on every pnl_channel_line row, so the table can be read on its
+     * own. gst_rate comes from the mapped product's cost row; gst_amount = sales x rate / (100 + rate).
+     * Call it after uploads, mapping changes and cost changes. Pass null to refresh every month.
+     *
+     * @return number of rows written
+     */
+    @Transactional
+    public int refreshGst(String monthOrNull) {
+        List<String> months = monthOrNull == null || monthOrNull.isBlank()
+                ? lineRepo.distinctMonths() : List.of(YearMonth.parse(monthOrNull.trim()).toString());
+        int written = 0;
+        for (String month : months) {
+            Map<String, BigDecimal> rates = new LinkedHashMap<>();
+            for (ListingPnl l : build(month).listings()) {
+                rates.put(l.channel() + "|" + l.channelSku(), l.gstRate() == null ? BigDecimal.ZERO : l.gstRate());
+            }
+            for (PnlChannelLine line : lineRepo.findByMonth(month)) {
+                BigDecimal rate = rates.getOrDefault(line.getChannel() + "|" + line.getChannelSku(), BigDecimal.ZERO);
+                BigDecimal amount = rate.signum() > 0
+                        ? line.getSalesAmount().multiply(rate).divide(HUNDRED.add(rate), 4, RoundingMode.HALF_UP)
+                        : BigDecimal.ZERO.setScale(4);
+                line.setGstRate(rate.setScale(2, RoundingMode.HALF_UP));
+                line.setGstAmount(amount);
+                lineRepo.save(line);
+                written++;
+            }
+        }
+        return written;
+    }
+
     // ------------------------------------------------------------------ Excel
 
     public byte[] excel(String month) throws IOException {
@@ -316,13 +350,13 @@ public class PnlReportService {
             Sheet ls = wb.createSheet("By listing");
             row(ls, 0, bold, "Channel", "Channel SKU", "Title", "Mapped to", "Mapping", "Dispatched", "RTO",
                     "Customer returns", "Cancelled", "Net sold", "Sales", "Settlement", "Tax credits", "Ads",
-                    "Output GST", "Product cost", "Return loss", "Per-unit exp.", "Fixed exp. share", "Profit",
+                    "GST %", "Output GST", "Product cost", "Return loss", "Per-unit exp.", "Fixed exp. share", "Profit",
                     "Profit / unit", "Margin %", "Issues");
             int j = 1;
             for (ListingPnl l : r.listings()) {
                 row(ls, j++, null, l.channel(), l.channelSku(), l.title(), l.mappedTo(), l.mappingSource(),
                         l.dispatchedUnits(), l.rtoUnits(), l.customerReturnUnits(), l.cancelledUnits(), l.netUnits(),
-                        l.salesAmount(), l.settlement(), l.taxCredits(), l.ads(), l.outputGst(), l.productCost(),
+                        l.salesAmount(), l.settlement(), l.taxCredits(), l.ads(), l.gstRate(), l.outputGst(), l.productCost(),
                         l.returnLoss(), l.perUnitExpenses(), l.fixedExpenseShare(), l.profit(), l.profitPerUnit(),
                         l.marginPercent(), String.join("; ", l.issues()));
             }

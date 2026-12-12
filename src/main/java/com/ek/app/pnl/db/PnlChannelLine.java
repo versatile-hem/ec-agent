@@ -60,4 +60,12 @@ public class PnlChannelLine {
     @Column(precision = 14, scale = 4) private BigDecimal adsAmount = BigDecimal.ZERO;
 
     private boolean adsIncludesGst;
+
+    /** Sale GST % of the mapped product(s). Filled by PnlReportService.refreshGst; null until then. */
+    @Column(name = "gst_rate", precision = 7, scale = 2)
+    private BigDecimal gstRate;
+
+    /** GST inside the sales amount = sales x rate / (100 + rate). Filled by PnlReportService.refreshGst. */
+    @Column(name = "gst_amount", precision = 14, scale = 4)
+    private BigDecimal gstAmount;
 }

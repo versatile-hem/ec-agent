@@ -61,7 +61,15 @@ public class PnlController {
             @RequestParam String channel, @RequestParam String type, @RequestParam String month,
             @RequestParam(defaultValue = "false") boolean force) throws IOException {
         if (file.isEmpty()) throw new IllegalArgumentException("The file is empty");
-        return uploadService.upload(channel, type, month, file.getOriginalFilename(), file.getInputStream(), force);
+        Map<String, Object> result = uploadService.upload(channel, type, month, file.getOriginalFilename(), file.getInputStream(), force);
+        reportService.refreshGst(month);
+        return result;
+    }
+
+    /** Recomputes gst_rate and gst_amount on pnl_channel_line. month is optional (default: every month). */
+    @PostMapping("/gst/refresh")
+    public Map<String, Object> refreshGst(@RequestParam(required = false) String month) {
+        return Map.of("rowsUpdated", reportService.refreshGst(month));
     }
 
     @GetMapping("/report")
@@ -94,13 +102,17 @@ public class PnlController {
         if (req.channel() == null || req.channelSku() == null || req.items() == null) {
             throw new IllegalArgumentException("channel, channelSku and items are required");
         }
-        return masterData.setMapping(req.channel(), req.channelSku(), req.items());
+        List<ChannelSkuMap> saved = masterData.setMapping(req.channel(), req.channelSku(), req.items());
+        reportService.refreshGst(null);
+        return saved;
     }
 
     /** CSV: channel,channel_sku,item_sku,qty  (fill in the template below and upload it back). */
     @PostMapping(value = "/mappings/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> importMappings(@RequestPart("file") MultipartFile file) throws IOException {
-        return masterData.importMappings(file.getInputStream());
+        Map<String, Object> result = masterData.importMappings(file.getInputStream());
+        reportService.refreshGst(null);
+        return result;
     }
 
     @GetMapping("/mappings/template")
@@ -132,13 +144,17 @@ public class PnlController {
                 throw new IllegalArgumentException("effectiveFrom must look like 2026-11-01");
             }
         }
-        return masterData.setCost(req.itemSku(), req.itemName(), req.costPrice(), req.saleGstRate(), from);
+        ItemCost saved = masterData.setCost(req.itemSku(), req.itemName(), req.costPrice(), req.saleGstRate(), from);
+        reportService.refreshGst(null);
+        return saved;
     }
 
     /** CSV: item_sku,item_name,cost_price,sale_gst_rate,effective_from */
     @PostMapping(value = "/costs/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> importCosts(@RequestPart("file") MultipartFile file) throws IOException {
-        return masterData.importCosts(file.getInputStream());
+        Map<String, Object> result = masterData.importCosts(file.getInputStream());
+        reportService.refreshGst(null);
+        return result;
     }
 
     // ------------------------------------------------------------------ expenses
