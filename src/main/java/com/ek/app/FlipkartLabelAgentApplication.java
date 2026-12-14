@@ -21,7 +21,8 @@ import org.springframework.security.core.context.SecurityContextHolder;
     "com.ek.app.inventory.infra.db",
     "com.ek.app.productcatalog.infra.db",
     "com.ek.app.customer.entity",
-    "com.ek.app.sales.entity"
+    "com.ek.app.sales.entity",
+    "com.ek.app.pnl.db"
 })
 @EnableJpaAuditing(auditorAwareRef = "auditorProvider")
 public class FlipkartLabelAgentApplication {

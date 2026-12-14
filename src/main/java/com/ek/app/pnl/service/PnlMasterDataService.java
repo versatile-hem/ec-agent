@@ -1,0 +1,267 @@
+package com.ek.app.pnl.service;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.YearMonth;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.ek.app.pnl.db.ChannelSkuMap;
+import com.ek.app.pnl.db.ChannelSkuMapRepository;
+import com.ek.app.pnl.db.ItemCost;
+import com.ek.app.pnl.db.ItemCostRepository;
+import com.ek.app.pnl.db.PnlChannelLine;
+import com.ek.app.pnl.db.PnlChannelLineRepository;
+import com.ek.app.pnl.db.PnlExpense;
+import com.ek.app.pnl.db.PnlExpenseRepository;
+import com.ek.app.pnl.parse.Num;
+import com.ek.app.pnl.parse.SimpleCsv;
+
+import lombok.RequiredArgsConstructor;
+
+/** SKU mapping, cost prices and expenses: the data the P&L needs besides the channel reports. */
+@Service
+@RequiredArgsConstructor
+public class PnlMasterDataService {
+
+    /** Cost rows without a date apply from the beginning. */
+    public static final LocalDate ALWAYS = LocalDate.of(2000, 1, 1);
+
+    private final ChannelSkuMapRepository mapRepo;
+    private final ItemCostRepository costRepo;
+    private final PnlExpenseRepository expenseRepo;
+    private final PnlChannelLineRepository lineRepo;
+
+    public record MappingItem(String itemSku, BigDecimal qty) {
+    }
+
+    // ------------------------------------------------------------------ SKU mapping
+
+    public List<ChannelSkuMap> mappings(String channel) {
+        return channel == null || channel.isBlank() ? mapRepo.findAll()
+                : mapRepo.findByChannelOrderByChannelSkuAsc(channel.trim().toUpperCase(Locale.ROOT));
+    }
+
+    /** Replaces everything mapped to one channel SKU (one item = single/pack, several = combo). */
+    @Transactional
+    public List<ChannelSkuMap> setMapping(String channel, String channelSku, List<MappingItem> items) {
+        String ch = channel.trim().toUpperCase(Locale.ROOT);
+        String cs = channelSku.trim();
+        if (cs.isEmpty()) throw new IllegalArgumentException("channel_sku is required");
+        mapRepo.deleteMapping(ch, cs);
+        mapRepo.flush();
+        List<ChannelSkuMap> saved = new ArrayList<>();
+        for (MappingItem it : items) {
+            if (it.itemSku() == null || it.itemSku().isBlank()) continue;
+            BigDecimal qty = it.qty() == null ? BigDecimal.ONE : it.qty();
+            if (qty.signum() <= 0) throw new IllegalArgumentException("qty must be more than 0 for " + it.itemSku());
+            ChannelSkuMap m = new ChannelSkuMap();
+            m.setChannel(ch);
+            m.setChannelSku(cs);
+            m.setItemSku(it.itemSku().trim());
+            m.setQty(qty);
+            saved.add(mapRepo.save(m));
+        }
+        return saved;
+    }
+
+    /**
+     * CSV columns: channel, channel_sku, item_sku, qty (other columns such as title are ignored).
+     * Several rows with the same channel + channel_sku = a combo. Rows with an empty item_sku are skipped.
+     */
+    @Transactional
+    public Map<String, Object> importMappings(InputStream csv) throws IOException {
+        List<List<String>> rows = SimpleCsv.read(csv);
+        if (rows.isEmpty()) throw new IllegalArgumentException("Empty file");
+        Map<String, Integer> h = header(rows.get(0));
+        int cCh = need(h, "channel"), cCs = need(h, "channel_sku"), cItem = need(h, "item_sku");
+        Integer cQty = h.get("qty");
+
+        Map<String, List<MappingItem>> grouped = new LinkedHashMap<>();
+        int skipped = 0;
+        for (int i = 1; i < rows.size(); i++) {
+            List<String> r = rows.get(i);
+            String item = get(r, cItem);
+            if (item.isBlank()) {
+                skipped++;
+                continue;
+            }
+            String key = get(r, cCh).toUpperCase(Locale.ROOT) + "\u0000" + get(r, cCs);
+            BigDecimal qty = cQty == null || get(r, cQty).isBlank() ? BigDecimal.ONE : Num.dec(get(r, cQty));
+            grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(new MappingItem(item, qty));
+        }
+        grouped.forEach((key, items) -> {
+            String[] p = key.split("\u0000", 2);
+            setMapping(p[0], p[1], items);
+        });
+        return Map.of("channelSkusMapped", grouped.size(), "rowsSkippedWithoutItemSku", skipped);
+    }
+
+    /**
+     * CSV to fill in: every channel SKU seen in uploaded reports, with the current mapping
+     * (or a suggestion when the channel SKU equals a known EarendelKids SKU).
+     */
+    public String mappingTemplateCsv(String month, boolean onlyUnmapped) {
+        Map<String, List<ChannelSkuMap>> existing = mapRepo.findAll().stream()
+                .collect(Collectors.groupingBy(m -> m.getChannel() + "\u0000" + m.getChannelSku()));
+        java.util.Set<String> knownItems = costRepo.findAll().stream().map(ItemCost::getItemSku)
+                .collect(Collectors.toSet());
+
+        Map<String, String[]> skus = new LinkedHashMap<>(); // key -> {channel, sku, title, netUnits}
+        List<PnlChannelLine> lines = month == null || month.isBlank() ? lineRepo.findAll() : lineRepo.findByMonth(month);
+        for (PnlChannelLine l : lines) {
+            String key = l.getChannel() + "\u0000" + l.getChannelSku();
+            String[] v = skus.computeIfAbsent(key, k -> new String[] { l.getChannel(), l.getChannelSku(), "", "0" });
+            if (l.getTitle() != null && v[2].isEmpty()) v[2] = l.getTitle();
+            v[3] = String.valueOf(Integer.parseInt(v[3]) + l.getNetUnits());
+        }
+
+        StringBuilder sb = new StringBuilder("channel,channel_sku,title,net_units,item_sku,qty\n");
+        for (Map.Entry<String, String[]> e : skus.entrySet()) {
+            String[] v = e.getValue();
+            List<ChannelSkuMap> mapped = existing.get(e.getKey());
+            if (mapped != null && !mapped.isEmpty()) {
+                if (onlyUnmapped) continue;
+                for (ChannelSkuMap m : mapped) {
+                    sb.append(csv(v[0])).append(',').append(csv(v[1])).append(',').append(csv(v[2])).append(',')
+                            .append(v[3]).append(',').append(csv(m.getItemSku())).append(',')
+                            .append(m.getQty().stripTrailingZeros().toPlainString()).append('\n');
+                }
+            } else {
+                String suggestion = knownItems.contains(v[1]) ? v[1] : "";
+                sb.append(csv(v[0])).append(',').append(csv(v[1])).append(',').append(csv(v[2])).append(',')
+                        .append(v[3]).append(',').append(csv(suggestion)).append(',').append("1").append('\n');
+            }
+        }
+        return sb.toString();
+    }
+
+    // ------------------------------------------------------------------ cost prices
+
+    public List<ItemCost> costs() {
+        return costRepo.findAllByOrderByItemSkuAscEffectiveFromDesc();
+    }
+
+    @Transactional
+    public ItemCost setCost(String itemSku, String itemName, BigDecimal costPrice, BigDecimal saleGstRate,
+            LocalDate effectiveFrom) {
+        if (itemSku == null || itemSku.isBlank()) throw new IllegalArgumentException("item_sku is required");
+        if (costPrice == null || costPrice.signum() < 0) throw new IllegalArgumentException("cost_price must be 0 or more for " + itemSku);
+        LocalDate from = effectiveFrom == null ? ALWAYS : effectiveFrom;
+        ItemCost c = costRepo.findByItemSkuAndEffectiveFrom(itemSku.trim(), from).orElseGet(ItemCost::new);
+        c.setItemSku(itemSku.trim());
+        if (itemName != null && !itemName.isBlank()) c.setItemName(itemName.trim());
+        c.setCostPrice(costPrice);
+        c.setSaleGstRate(saleGstRate);
+        c.setEffectiveFrom(from);
+        return costRepo.save(c);
+    }
+
+    /** CSV columns: item_sku, item_name (optional), cost_price, sale_gst_rate, effective_from (yyyy-MM-dd, optional). */
+    @Transactional
+    public Map<String, Object> importCosts(InputStream csv) throws IOException {
+        List<List<String>> rows = SimpleCsv.read(csv);
+        if (rows.isEmpty()) throw new IllegalArgumentException("Empty file");
+        Map<String, Integer> h = header(rows.get(0));
+        int cSku = need(h, "item_sku"), cCost = need(h, "cost_price");
+        Integer cName = h.get("item_name"), cGst = h.get("sale_gst_rate"), cFrom = h.get("effective_from");
+        int saved = 0, skipped = 0;
+        for (int i = 1; i < rows.size(); i++) {
+            List<String> r = rows.get(i);
+            if (get(r, cSku).isBlank() || get(r, cCost).isBlank()) {
+                skipped++;
+                continue;
+            }
+            String from = cFrom == null ? "" : get(r, cFrom);
+            setCost(get(r, cSku), cName == null ? null : get(r, cName), Num.dec(get(r, cCost)),
+                    cGst == null || get(r, cGst).isBlank() ? null : Num.dec(get(r, cGst)),
+                    from.isBlank() ? null : LocalDate.parse(from));
+            saved++;
+        }
+        return Map.of("costsSaved", saved, "rowsSkipped", skipped);
+    }
+
+    /** Cost valid for a month: latest effective_from on or before the month's last day. */
+    public Map<String, ItemCost> costsForMonth(YearMonth month) {
+        LocalDate end = month.atEndOfMonth();
+        Map<String, ItemCost> out = new HashMap<>();
+        for (ItemCost c : costRepo.findAll()) {
+            if (c.getEffectiveFrom().isAfter(end)) continue;
+            ItemCost cur = out.get(c.getItemSku());
+            if (cur == null || c.getEffectiveFrom().isAfter(cur.getEffectiveFrom())) out.put(c.getItemSku(), c);
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ expenses
+
+    public List<PnlExpense> expenses(String month) {
+        return expenseRepo.findByMonthOrderByKindAscCategoryAsc(YearMonth.parse(month).toString());
+    }
+
+    @Transactional
+    public PnlExpense addExpense(String month, PnlExpense.Kind kind, String category, BigDecimal amount, String note) {
+        if (kind == null) throw new IllegalArgumentException("kind must be PER_UNIT or FIXED_MONTHLY");
+        if (category == null || category.isBlank()) throw new IllegalArgumentException("category is required");
+        if (amount == null || amount.signum() < 0) throw new IllegalArgumentException("amount must be 0 or more");
+        PnlExpense e = new PnlExpense();
+        e.setMonth(YearMonth.parse(month).toString());
+        e.setKind(kind);
+        e.setCategory(category.trim());
+        e.setAmount(amount);
+        e.setNote(note);
+        return expenseRepo.save(e);
+    }
+
+    @Transactional
+    public void deleteExpense(Long id) {
+        expenseRepo.deleteById(id);
+    }
+
+    /** Copies last month's FIXED_MONTHLY and PER_UNIT expenses into a month that has none yet. */
+    @Transactional
+    public List<PnlExpense> copyExpenses(String fromMonth, String toMonth) {
+        String to = YearMonth.parse(toMonth).toString();
+        if (!expenseRepo.findByMonthOrderByKindAscCategoryAsc(to).isEmpty()) {
+            throw new IllegalArgumentException(to + " already has expenses");
+        }
+        List<PnlExpense> out = new ArrayList<>();
+        for (PnlExpense e : expenses(fromMonth)) {
+            out.add(addExpense(to, e.getKind(), e.getCategory(), e.getAmount(), e.getNote()));
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private static Map<String, Integer> header(List<String> row) {
+        Map<String, Integer> h = new HashMap<>();
+        for (int i = 0; i < row.size(); i++) h.putIfAbsent(row.get(i).trim().toLowerCase(Locale.ROOT), i);
+        return h;
+    }
+
+    private static int need(Map<String, Integer> h, String name) {
+        Integer i = h.get(name);
+        if (i == null) throw new IllegalArgumentException("Column '" + name + "' is missing");
+        return i;
+    }
+
+    private static String get(List<String> r, int i) {
+        return i < r.size() && r.get(i) != null ? r.get(i).trim() : "";
+    }
+
+    static String csv(String s) {
+        if (s == null) return "";
+        return s.contains(",") || s.contains("\"") || s.contains("\n") ? "\"" + s.replace("\"", "\"\"") + "\"" : s;
+    }
+}
