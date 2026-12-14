@@ -1,0 +1,20 @@
+// One plain-words line per figure. Shown by the small (i) icons next to each label.
+export const GLOSSARY = {
+  dispatchedUnits: 'Items you sent out during the month.',
+  returnedUnits: 'Items that came back: customer returns and deliveries that failed.',
+  netUnits: 'Items you really sold: sent out, minus the ones that came back.',
+  unitsSold: 'Items you really sold: sent out, minus the ones that came back.',
+  salesAmount: 'What customers paid for the items you sold. GST is included in this price.',
+  sales: 'What customers paid for the items you sold. GST is included in this price.',
+  settlement: 'What the marketplace pays you after its fees, shipping and return charges. The GST on your sales is still inside this amount.',
+  ads: 'What you spent on marketplace ads, without the GST on the ads.',
+  outputGst: 'The GST you collected from customers inside the price. It is not your income, you owe it to the government, so it is taken off.',
+  gstRate: 'The GST rate you charge customers on this product.',
+  saleGstRate: 'The GST rate you charge customers on this product.',
+  productCost: 'What the items you sold cost you: buying price before GST plus packing, times the units sold. It assumes you claim back the GST you paid when buying.',
+  costPrice: 'What one unit costs you: buying price before GST plus packing.',
+  profit: 'What is really left: settlement, minus ads, minus Output GST, minus product cost.',
+  profitPerUnit: 'Profit divided by the units sold.',
+  marginPercent: 'Profit as a share of sales. For example 10% means ₹10 left from every ₹100 sold.',
+  listingCount: 'How many marketplace listings are linked to this product.',
+}

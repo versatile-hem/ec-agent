@@ -1,0 +1,134 @@
+import { Wedges } from '../components/Wedges'
+import SiteHeader from './SiteHeader'
+import { FAQ, FEATURES, PLANS, STEPS } from './content'
+import { go } from './route'
+
+const YEAR = new Date().getFullYear()
+const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+
+function Preview() {
+  // Static sample figures for illustration only.
+  const rows = [
+    ['Listing A', '₹1,24,500', '₹18,240'],
+    ['Listing B', '₹86,300', '₹6,115'],
+    ['Listing C', '₹41,900', '-₹2,380'],
+  ]
+  return (
+    <div className="preview card" aria-label="Sample dashboard">
+      <div className="preview-top">
+        <span className="chip">Sample data</span>
+        <span className="muted small">Profit & loss</span>
+      </div>
+      <div className="preview-kpis">
+        <div><span className="muted small">Sales</span><b>₹2,52,700</b></div>
+        <div><span className="muted small">Profit</span><b className="pos">₹21,975</b></div>
+      </div>
+      <table>
+        <tbody>
+          {rows.map(([n, s, p]) => (
+            <tr key={n}>
+              <td className="left">{n}</td>
+              <td>{s}</td>
+              <td className={p.startsWith('-') ? 'neg strong' : 'strong'}>{p}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export default function Landing({ theme, onToggleTheme, signedIn }) {
+  return (
+    <div className="site">
+      <SiteHeader theme={theme} onToggleTheme={onToggleTheme} signedIn={signedIn} onScroll={scrollTo} />
+
+      <section className="hero">
+        <div className="hero-copy">
+          <span className="eyebrow">AI commerce OS for e-commerce sellers</span>
+          <h1>Know what you really earn on every listing.</h1>
+          <p className="lead">
+            Tamqor brings your orders, settlements and costs into one ledger, so you see profit after fees, returns, ads and GST, not just sales.
+          </p>
+          <div className="hero-cta">
+            <button className="primary big" onClick={() => go(signedIn ? '/app' : '/register')}>{signedIn ? 'Open dashboard' : 'Get started'}</button>
+            <button className="big" onClick={() => scrollTo('how')}>See how it works</button>
+          </div>
+          <p className="muted small">Works with Flipkart and Meesho reports. Amazon is planned.</p>
+        </div>
+        <div className="hero-art">
+          <Preview />
+          <span className="hero-wedges"><Wedges /></span>
+        </div>
+      </section>
+
+      <section id="features" className="section">
+        <h2>Everything a seller checks every month</h2>
+        <div className="feature-grid">
+          {FEATURES.map((f) => (
+            <article key={f.title} className="card feature">
+              <span className={`status ${f.status === 'Live' ? 'live' : ''}`}>{f.status}</span>
+              <h3>{f.title}</h3>
+              <p className="muted">{f.text}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section id="how" className="section alt">
+        <h2>How it works</h2>
+        <ol className="steps">
+          {STEPS.map((s) => (
+            <li key={s.n} className="card">
+              <span className="step-n">{s.n}</span>
+              <h3>{s.title}</h3>
+              <p className="muted">{s.text}</p>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section id="pricing" className="section">
+        <h2>Simple pricing</h2>
+        <p className="muted section-sub">Plans and prices shown here are placeholders and will change before launch.</p>
+        <div className="plans">
+          {PLANS.map((p) => (
+            <article key={p.id} className={`card plan ${p.featured ? 'featured' : ''}`}>
+              {p.featured && <span className="status live">Most popular</span>}
+              <h3>{p.name}</h3>
+              <p className="muted">{p.blurb}</p>
+              <p className="price"><b>{p.price}</b> <span className="muted">{p.per}</span></p>
+              <ul>
+                {p.items.map((i) => <li key={i}>{i}</li>)}
+              </ul>
+              <button className={p.featured ? 'primary' : ''} onClick={() => go('/register')}>{p.cta}</button>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      <section id="faq" className="section alt">
+        <h2>Questions</h2>
+        <div className="faq">
+          {FAQ.map((f) => (
+            <details key={f.q} className="card">
+              <summary>{f.q}</summary>
+              <p className="muted">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="cta-band">
+        <h2>Start with last month’s reports</h2>
+        <p>Upload them and see where the money went.</p>
+        <button className="primary big" onClick={() => go(signedIn ? '/app' : '/register')}>{signedIn ? 'Open dashboard' : 'Create your account'}</button>
+      </section>
+
+      <footer className="site-footer">
+        <span>© {YEAR} Tamqor</span>
+        <span className="muted">From “tamkarum”, the Babylonian merchant.</span>
+      </footer>
+    </div>
+  )
+}

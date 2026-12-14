@@ -1,0 +1,76 @@
+import { useEffect, useState } from 'react'
+import { getToken, setToken } from './api'
+import App from './App'
+import Login from './components/Login'
+import Landing from './site/Landing'
+import Register from './site/Register'
+import { go, useRoute } from './site/route'
+import './site/site.css'
+
+const THEME_KEY = 'tamqor_theme'
+const systemTheme = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+
+/** Routes: / landing, /login, /register, /app (needs a login). */
+export default function Root() {
+  const route = useRoute()
+  const [signedIn, setSignedIn] = useState(!!getToken())
+  const [theme, setTheme] = useState(() => localStorage.getItem(THEME_KEY) || systemTheme())
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+  }, [theme])
+  // follow the operating system until the user picks a theme by hand
+  useEffect(() => {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)')
+    if (!mq) return
+    const onChange = () => !localStorage.getItem(THEME_KEY) && setTheme(systemTheme())
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  // an expired or rejected token sends the user to the login page
+  useEffect(() => {
+    const out = () => {
+      setSignedIn(false)
+      go('/login')
+    }
+    window.addEventListener('pnl-logout', out)
+    return () => window.removeEventListener('pnl-logout', out)
+  }, [])
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark'
+    localStorage.setItem(THEME_KEY, next)
+    setTheme(next)
+  }
+  const logout = () => {
+    setToken(null)
+    setSignedIn(false)
+    go('/')
+  }
+
+  if (route === '/app') {
+    if (!signedIn) return <Login onLoggedIn={() => setSignedIn(true)} />
+    return <App theme={theme} toggleTheme={toggleTheme} onLogout={logout} />
+  }
+  if (route === '/login') {
+    return (
+      <Login
+        onLoggedIn={() => {
+          setSignedIn(true)
+          go('/app')
+        }}
+      />
+    )
+  }
+  if (route === '/register') {
+    return (
+      <Register
+        onSignedIn={() => {
+          setSignedIn(true)
+          go('/app')
+        }}
+      />
+    )
+  }
+  return <Landing theme={theme} onToggleTheme={toggleTheme} signedIn={signedIn} />
+}

@@ -1,0 +1,134 @@
+/* Tamqor design tokens. Every colour, font, radius and shadow in the app comes from here. */
+:root {
+  /* ---- brand palette ---- */
+  --tq-lapis-900: #13235a;
+  --tq-lapis-700: #1e3a8a;
+  --tq-lapis-100: #e3e9f8;
+  --tq-gold-600: #b8901f; /* decoration only: bars, logo, charts. Fails AA as text. */
+  --tq-gold-700: #96730f; /* focus ring: 3:1 or better on every surface */
+  --tq-gold-800: #6b4f0a; /* text on gold tint */
+  --tq-gold-100: #f6ebc8;
+  --tq-clay-700: #9a4a2a; /* charts and illustrations only */
+  --tq-sand-50: #fbf8f2;
+  --tq-sand-100: #f3ecdf;
+  --tq-ink-900: #1f1a17;
+  --tq-ink-700: #3f3832;
+  --tq-ink-600: #5b524b;
+  --tq-line: #e4dccd;
+
+  /* ---- status ---- */
+  --tq-success: #1f7a4d;
+  --tq-success-bg: #e3f3ea;
+  --tq-danger: #b42318;
+  --tq-danger-bg: #fde8e6;
+  --tq-warning: #8f5400; /* darker than #b26b00 so it passes AA on its tint */
+  --tq-warning-bg: #fff4dc;
+
+  /* ---- semantic roles used by the components ---- */
+  --bg: var(--tq-sand-50);
+  --surface: #ffffff;
+  --surface-2: var(--tq-sand-100);
+  --text: var(--tq-ink-900);
+  --text-2: var(--tq-ink-700);
+  --text-muted: var(--tq-ink-600);
+  --border: var(--tq-line);
+  --heading: var(--tq-lapis-900);
+  --primary: var(--tq-lapis-700);
+  --primary-hover: var(--tq-lapis-900);
+  --primary-ink: #ffffff;
+  --primary-soft: var(--tq-lapis-100);
+  --primary-soft-ink: var(--tq-lapis-700);
+  --accent: var(--tq-gold-600);
+  --accent-soft: var(--tq-gold-100);
+  --accent-soft-ink: var(--tq-gold-800);
+  --focus: var(--tq-gold-700);
+  --pos: var(--tq-success);
+  --pos-bg: var(--tq-success-bg);
+  --neg: var(--tq-danger);
+  --neg-bg: var(--tq-danger-bg);
+  --warn: var(--tq-warning);
+  --warn-bg: var(--tq-warning-bg);
+  --info: var(--tq-lapis-700);
+  --info-bg: var(--tq-lapis-100);
+  --sidebar-bg: var(--tq-lapis-900);
+  --sidebar-ink: var(--tq-sand-50);
+  --sidebar-muted: #cdcbd0;
+  --sidebar-hover: rgba(251, 248, 242, 0.08);
+  --sidebar-active: var(--tq-lapis-700);
+  --wedge: var(--tq-lapis-100);
+  --shadow-card: 0 1px 2px rgba(31, 26, 23, 0.06), 0 4px 12px rgba(31, 26, 23, 0.04);
+
+  /* charts: series order, then gridlines */
+  --chart-1: #1e3a8a;
+  --chart-2: #b8901f;
+  --chart-3: #9a4a2a;
+  --chart-4: #3f7f8c;
+  --chart-5: #8a6fb0;
+  --chart-grid: var(--tq-line);
+
+  /* ---- type ---- */
+  --font-ui: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces', Georgia, 'Times New Roman', serif;
+  --fs-12: 0.75rem;
+  --fs-14: 0.875rem;
+  --fs-16: 1rem;
+  --fs-20: 1.25rem;
+  --fs-24: 1.5rem;
+  --fs-32: 2rem;
+
+  /* ---- shape and spacing (4px grid) ---- */
+  --radius-card: 10px;
+  --radius-control: 8px;
+  --radius-pill: 999px;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #121418;
+  --surface: #1a1d23;
+  --surface-2: #22262e;
+  --text: #ece6da;
+  --text-2: #cfc8ba;
+  --text-muted: #a9a196;
+  --border: #2e333c;
+  --heading: #ece6da;
+  --primary: #6f8fe8;
+  --primary-hover: #8aa5ee;
+  --primary-ink: #0e1530; /* white on #6f8fe8 is only 3.1:1 */
+  --primary-soft: #23305c;
+  --primary-soft-ink: #a9bdf2;
+  --accent: #d9b24a;
+  --accent-soft: #3a3014;
+  --accent-soft-ink: #e3c56a;
+  --focus: #d9b24a;
+  --pos: #4fd18b;
+  --pos-bg: #14301f;
+  --neg: #ff8a80;
+  --neg-bg: #3a1714;
+  --warn: #f0b34a;
+  --warn-bg: #3a2d12;
+  --info: #a9bdf2;
+  --info-bg: #23305c;
+  --sidebar-bg: #0e1530;
+  --sidebar-ink: #ece6da;
+  --sidebar-muted: #b4b9cf;
+  --sidebar-hover: rgba(236, 230, 218, 0.08);
+  --sidebar-active: #1e3a8a;
+  --wedge: #2c3a6e;
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.35), 0 4px 12px rgba(0, 0, 0, 0.25);
+  --chart-1: #6f8fe8;
+  --chart-2: #d9b24a;
+  --chart-3: #d98a64;
+  --chart-4: #6fb3c0;
+  --chart-5: #b79fdc;
+  --chart-grid: #2e333c;
+  color-scheme: dark;
+}
