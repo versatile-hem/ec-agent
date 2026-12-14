@@ -24,7 +24,7 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @Entity
-@Table(name = "pnl_expense", indexes = @Index(name = "idx_pnl_expense_month", columnList = "month"))
+@Table(name = "pnl_expense", indexes = @Index(name = "idx_pnl_expense_acct_month", columnList = "account_id, month"))
 public class PnlExpense {
 
     public enum Kind { PER_UNIT, FIXED_MONTHLY }
@@ -32,6 +32,10 @@ public class PnlExpense {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** The seller who owns this row (accounts.id). */
+    @Column(name = "account_id")
+    private Long accountId;
 
     @Column(name = "month", length = 7, nullable = false)
     private String month;

@@ -38,6 +38,7 @@ public class SecurityConfig {
                         "/v3/api-docs/**",
                         "/api-docs/**",
                         "/api/auth/login",
+                        "/api/auth/google", "/api/auth/google/config",
                         "/mcp", "/mcp/**") // MCP server checks its own X-MCP-Key header
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/products/**").hasAnyRole("ADMIN", "OPERATION_MANAGER")
@@ -52,6 +53,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/sales-orders/**").hasAnyRole("ADMIN", "FIELD_SALES_EXECUTIVE")
                 .requestMatchers("/api/payments/**").hasAnyRole("ADMIN", "FIELD_SALES_EXECUTIVE")
                 .requestMatchers("/api/commission/**").hasAnyRole("ADMIN", "FIELD_SALES_EXECUTIVE")
+                .requestMatchers("/api/pnl/**", "/api/account/**").hasAnyRole("ADMIN", "SELLER")
                 .requestMatchers("/api/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
                                 .csrf(AbstractHttpConfigurer::disable)
@@ -68,9 +70,13 @@ public class SecurityConfig {
                 return configuration.getAuthenticationManager();
         }
 
+    /**
+     * The built-in staff logins first, then sellers who signed in with Google (they have an account row and
+     * no password, so password login can never work for them).
+     */
     @Bean
-    public UserDetailsService users() {
-        return new InMemoryUserDetailsManager(
+    public UserDetailsService users(com.ek.app.account.AccountRepository accounts) {
+        InMemoryUserDetailsManager staff = new InMemoryUserDetailsManager(
                 org.springframework.security.core.userdetails.User.withUsername("admin@nexo.com")
                         .password("{noop}admin123")
                         .roles("ADMIN")
@@ -85,6 +91,18 @@ public class SecurityConfig {
                         .build()
 
         );
+        return username -> {
+            try {
+                return staff.loadUserByUsername(username);
+            } catch (org.springframework.security.core.userdetails.UsernameNotFoundException notStaff) {
+                com.ek.app.account.Account a = accounts.findByEmailIgnoreCase(username == null ? "" : username.trim())
+                        .orElseThrow(() -> notStaff);
+                return org.springframework.security.core.userdetails.User.withUsername(a.getEmail())
+                        .password("{noop}" + java.util.UUID.randomUUID())
+                        .roles(a.getRole())
+                        .build();
+            }
+        };
     }
 
 }

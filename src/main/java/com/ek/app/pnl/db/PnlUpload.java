@@ -19,12 +19,16 @@ import lombok.Setter;
 @NoArgsConstructor
 @Entity
 @Table(name = "pnl_upload",
-        uniqueConstraints = @UniqueConstraint(name = "uq_pnl_upload", columnNames = { "channel", "report_type", "month" }))
+        uniqueConstraints = @UniqueConstraint(name = "uq_pnl_upload_acct", columnNames = { "account_id", "channel", "report_type", "month" }))
 public class PnlUpload {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** The seller who owns this row (accounts.id). */
+    @Column(name = "account_id")
+    private Long accountId;
 
     @Column(name = "channel", length = 32, nullable = false)
     private String channel;            // FLIPKART, MEESHO

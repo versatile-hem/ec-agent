@@ -14,6 +14,7 @@ import java.util.regex.Pattern;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.ek.app.account.CurrentAccount;
 import com.ek.app.pnl.db.PnlChannelLine;
 import com.ek.app.pnl.db.PnlChannelLineRepository;
 import com.ek.app.pnl.db.PnlUpload;
@@ -46,6 +47,7 @@ public class PnlUploadService {
     private final MeeshoCatalogParser meeshoParser;
     private final PnlUploadRepository uploadRepo;
     private final PnlChannelLineRepository lineRepo;
+    private final CurrentAccount currentAccount;
 
     @Transactional
     public Map<String, Object> upload(String channelIn, String typeIn, String monthIn, String fileName,
@@ -54,6 +56,7 @@ public class PnlUploadService {
         String type = typeIn.trim().toUpperCase(Locale.ROOT);
         String month = YearMonth.parse(monthIn.trim()).toString();
 
+        Long accountId = currentAccount.id();
         ParseResult parsed = switch (channel + "/" + type) {
             case FLIPKART + "/" + SALES -> flipkartPnlParser.parse(content);
             case FLIPKART + "/" + ADS -> flipkartAdsParser.parse(content);
@@ -72,11 +75,12 @@ public class PnlUploadService {
                     + " was given. Check the file, or add force=true to store it anyway.");
         }
 
-        PnlUpload upload = uploadRepo.findByChannelAndReportTypeAndMonth(channel, type, month).orElseGet(PnlUpload::new);
+        PnlUpload upload = uploadRepo.findByAccountIdAndChannelAndReportTypeAndMonth(accountId, channel, type, month).orElseGet(PnlUpload::new);
         boolean replaced = upload.getId() != null;
         if (replaced) {
-            lineRepo.deleteByUploadId(upload.getId());
+            lineRepo.deleteByUploadId(accountId, upload.getId());
         }
+        upload.setAccountId(accountId);
         upload.setChannel(channel);
         upload.setReportType(type);
         upload.setMonth(month);
@@ -91,6 +95,7 @@ public class PnlUploadService {
         int net = 0;
         for (ParsedLine p : parsed.lines()) {
             PnlChannelLine l = new PnlChannelLine();
+            l.setAccountId(accountId);
             l.setUploadId(upload.getId());
             l.setMonth(month);
             l.setChannel(channel);

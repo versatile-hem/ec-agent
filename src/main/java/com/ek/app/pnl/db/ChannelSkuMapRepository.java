@@ -8,9 +8,12 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface ChannelSkuMapRepository extends JpaRepository<ChannelSkuMap, Long> {
-    List<ChannelSkuMap> findByChannelOrderByChannelSkuAsc(String channel);
+
+    List<ChannelSkuMap> findByAccountId(Long accountId);
+
+    List<ChannelSkuMap> findByAccountIdAndChannelOrderByChannelSkuAsc(Long accountId, String channel);
 
     @Modifying
-    @Query("delete from ChannelSkuMap m where m.channel = :channel and m.channelSku = :channelSku")
-    int deleteMapping(@Param("channel") String channel, @Param("channelSku") String channelSku);
+    @Query("delete from ChannelSkuMap m where m.accountId = :accountId and m.channel = :channel and m.channelSku = :channelSku")
+    int deleteMapping(@Param("accountId") Long accountId, @Param("channel") String channel, @Param("channelSku") String channelSku);
 }

@@ -53,6 +53,7 @@ public class PnlReportService {
     private final PnlUploadRepository uploadRepo;
     private final ChannelSkuMapRepository mapRepo;
     private final PnlMasterDataService masterData;
+    private final com.ek.app.account.CurrentAccount currentAccount;
 
     @Value("${pnl.include-tax-credits:true}")
     private boolean includeTaxCredits;
@@ -97,13 +98,13 @@ public class PnlReportService {
 
         // 1. merge rows of all report types (sales + ads) per channel SKU
         Map<String, Agg> agg = new TreeMap<>();
-        for (PnlChannelLine l : lineRepo.findByMonth(month)) {
+        for (PnlChannelLine l : lineRepo.findByAccountIdAndMonth(currentAccount.id(), month)) {
             agg.computeIfAbsent(l.getChannel() + "|" + l.getChannelSku(), k -> new Agg(l.getChannel(), l.getChannelSku()))
                     .add(l);
         }
 
         Map<String, List<ChannelSkuMap>> maps = new LinkedHashMap<>();
-        for (ChannelSkuMap m : mapRepo.findAll()) {
+        for (ChannelSkuMap m : mapRepo.findByAccountId(currentAccount.id())) {
             maps.computeIfAbsent(m.getChannel() + "|" + m.getChannelSku(), k -> new ArrayList<>()).add(m);
         }
         Map<String, ItemCost> costs = masterData.costsForMonth(ym);
@@ -261,7 +262,7 @@ public class PnlReportService {
                 .anyMatch(i -> i.toString().startsWith("Not mapped") || i.toString().startsWith("No cost"))));
 
         List<Map<String, Object>> uploads = new ArrayList<>();
-        for (PnlUpload u : uploadRepo.findByMonthOrderByChannelAscReportTypeAsc(month)) {
+        for (PnlUpload u : uploadRepo.findByAccountIdAndMonthOrderByChannelAscReportTypeAsc(currentAccount.id(), month)) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("channel", u.getChannel());
             m.put("reportType", u.getReportType());
@@ -292,14 +293,14 @@ public class PnlReportService {
     @Transactional
     public int refreshGst(String monthOrNull) {
         List<String> months = monthOrNull == null || monthOrNull.isBlank()
-                ? lineRepo.distinctMonths() : List.of(YearMonth.parse(monthOrNull.trim()).toString());
+                ? lineRepo.distinctMonths(currentAccount.id()) : List.of(YearMonth.parse(monthOrNull.trim()).toString());
         int written = 0;
         for (String month : months) {
             Map<String, BigDecimal> rates = new LinkedHashMap<>();
             for (ListingPnl l : build(month).listings()) {
                 rates.put(l.channel() + "|" + l.channelSku(), l.gstRate() == null ? BigDecimal.ZERO : l.gstRate());
             }
-            for (PnlChannelLine line : lineRepo.findByMonth(month)) {
+            for (PnlChannelLine line : lineRepo.findByAccountIdAndMonth(currentAccount.id(), month)) {
                 BigDecimal rate = rates.getOrDefault(line.getChannel() + "|" + line.getChannelSku(), BigDecimal.ZERO);
                 BigDecimal amount = rate.signum() > 0
                         ? line.getSalesAmount().multiply(rate).divide(HUNDRED.add(rate), 4, RoundingMode.HALF_UP)

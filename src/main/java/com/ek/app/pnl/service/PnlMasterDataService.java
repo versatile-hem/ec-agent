@@ -41,6 +41,7 @@ public class PnlMasterDataService {
     private final ItemCostRepository costRepo;
     private final PnlExpenseRepository expenseRepo;
     private final PnlChannelLineRepository lineRepo;
+    private final com.ek.app.account.CurrentAccount currentAccount;
 
     public record MappingItem(String itemSku, BigDecimal qty) {
     }
@@ -48,8 +49,9 @@ public class PnlMasterDataService {
     // ------------------------------------------------------------------ SKU mapping
 
     public List<ChannelSkuMap> mappings(String channel) {
-        return channel == null || channel.isBlank() ? mapRepo.findAll()
-                : mapRepo.findByChannelOrderByChannelSkuAsc(channel.trim().toUpperCase(Locale.ROOT));
+        Long accountId = currentAccount.id();
+        return channel == null || channel.isBlank() ? mapRepo.findByAccountId(accountId)
+                : mapRepo.findByAccountIdAndChannelOrderByChannelSkuAsc(accountId, channel.trim().toUpperCase(Locale.ROOT));
     }
 
     /** Replaces everything mapped to one channel SKU (one item = single/pack, several = combo). */
@@ -58,7 +60,8 @@ public class PnlMasterDataService {
         String ch = channel.trim().toUpperCase(Locale.ROOT);
         String cs = channelSku.trim();
         if (cs.isEmpty()) throw new IllegalArgumentException("channel_sku is required");
-        mapRepo.deleteMapping(ch, cs);
+        Long accountId = currentAccount.id();
+        mapRepo.deleteMapping(accountId, ch, cs);
         mapRepo.flush();
         List<ChannelSkuMap> saved = new ArrayList<>();
         for (MappingItem it : items) {
@@ -66,6 +69,7 @@ public class PnlMasterDataService {
             BigDecimal qty = it.qty() == null ? BigDecimal.ONE : it.qty();
             if (qty.signum() <= 0) throw new IllegalArgumentException("qty must be more than 0 for " + it.itemSku());
             ChannelSkuMap m = new ChannelSkuMap();
+            m.setAccountId(accountId);
             m.setChannel(ch);
             m.setChannelSku(cs);
             m.setItemSku(it.itemSku().trim());
@@ -112,13 +116,14 @@ public class PnlMasterDataService {
      * (or a suggestion when the channel SKU equals a known EarendelKids SKU).
      */
     public String mappingTemplateCsv(String month, boolean onlyUnmapped) {
-        Map<String, List<ChannelSkuMap>> existing = mapRepo.findAll().stream()
+        Long accountId = currentAccount.id();
+        Map<String, List<ChannelSkuMap>> existing = mapRepo.findByAccountId(accountId).stream()
                 .collect(Collectors.groupingBy(m -> m.getChannel() + "\u0000" + m.getChannelSku()));
-        java.util.Set<String> knownItems = costRepo.findAll().stream().map(ItemCost::getItemSku)
+        java.util.Set<String> knownItems = costRepo.findByAccountIdOrderByItemSkuAscEffectiveFromDesc(accountId).stream().map(ItemCost::getItemSku)
                 .collect(Collectors.toSet());
 
         Map<String, String[]> skus = new LinkedHashMap<>(); // key -> {channel, sku, title, netUnits}
-        List<PnlChannelLine> lines = month == null || month.isBlank() ? lineRepo.findAll() : lineRepo.findByMonth(month);
+        List<PnlChannelLine> lines = month == null || month.isBlank() ? lineRepo.findByAccountId(accountId) : lineRepo.findByAccountIdAndMonth(accountId, month);
         for (PnlChannelLine l : lines) {
             String key = l.getChannel() + "\u0000" + l.getChannelSku();
             String[] v = skus.computeIfAbsent(key, k -> new String[] { l.getChannel(), l.getChannelSku(), "", "0" });
@@ -149,7 +154,7 @@ public class PnlMasterDataService {
     // ------------------------------------------------------------------ cost prices
 
     public List<ItemCost> costs() {
-        return costRepo.findAllByOrderByItemSkuAscEffectiveFromDesc();
+        return costRepo.findByAccountIdOrderByItemSkuAscEffectiveFromDesc(currentAccount.id());
     }
 
     @Transactional
@@ -158,7 +163,9 @@ public class PnlMasterDataService {
         if (itemSku == null || itemSku.isBlank()) throw new IllegalArgumentException("item_sku is required");
         if (costPrice == null || costPrice.signum() < 0) throw new IllegalArgumentException("cost_price must be 0 or more for " + itemSku);
         LocalDate from = effectiveFrom == null ? ALWAYS : effectiveFrom;
-        ItemCost c = costRepo.findByItemSkuAndEffectiveFrom(itemSku.trim(), from).orElseGet(ItemCost::new);
+        Long accountId = currentAccount.id();
+        ItemCost c = costRepo.findByAccountIdAndItemSkuAndEffectiveFrom(accountId, itemSku.trim(), from).orElseGet(ItemCost::new);
+        c.setAccountId(accountId);
         c.setItemSku(itemSku.trim());
         if (itemName != null && !itemName.isBlank()) c.setItemName(itemName.trim());
         c.setCostPrice(costPrice);
@@ -195,7 +202,7 @@ public class PnlMasterDataService {
     public Map<String, ItemCost> costsForMonth(YearMonth month) {
         LocalDate end = month.atEndOfMonth();
         Map<String, ItemCost> out = new HashMap<>();
-        for (ItemCost c : costRepo.findAll()) {
+        for (ItemCost c : costRepo.findByAccountIdOrderByItemSkuAscEffectiveFromDesc(currentAccount.id())) {
             if (c.getEffectiveFrom().isAfter(end)) continue;
             ItemCost cur = out.get(c.getItemSku());
             if (cur == null || c.getEffectiveFrom().isAfter(cur.getEffectiveFrom())) out.put(c.getItemSku(), c);
@@ -206,7 +213,7 @@ public class PnlMasterDataService {
     // ------------------------------------------------------------------ expenses
 
     public List<PnlExpense> expenses(String month) {
-        return expenseRepo.findByMonthOrderByKindAscCategoryAsc(YearMonth.parse(month).toString());
+        return expenseRepo.findByAccountIdAndMonthOrderByKindAscCategoryAsc(currentAccount.id(), YearMonth.parse(month).toString());
     }
 
     @Transactional
@@ -215,6 +222,7 @@ public class PnlMasterDataService {
         if (category == null || category.isBlank()) throw new IllegalArgumentException("category is required");
         if (amount == null || amount.signum() < 0) throw new IllegalArgumentException("amount must be 0 or more");
         PnlExpense e = new PnlExpense();
+        e.setAccountId(currentAccount.id());
         e.setMonth(YearMonth.parse(month).toString());
         e.setKind(kind);
         e.setCategory(category.trim());
@@ -225,14 +233,15 @@ public class PnlMasterDataService {
 
     @Transactional
     public void deleteExpense(Long id) {
-        expenseRepo.deleteById(id);
+        expenseRepo.delete(expenseRepo.findByIdAndAccountId(id, currentAccount.id())
+                .orElseThrow(() -> new IllegalArgumentException("Expense not found")));
     }
 
     /** Copies last month's FIXED_MONTHLY and PER_UNIT expenses into a month that has none yet. */
     @Transactional
     public List<PnlExpense> copyExpenses(String fromMonth, String toMonth) {
         String to = YearMonth.parse(toMonth).toString();
-        if (!expenseRepo.findByMonthOrderByKindAscCategoryAsc(to).isEmpty()) {
+        if (!expenseRepo.findByAccountIdAndMonthOrderByKindAscCategoryAsc(currentAccount.id(), to).isEmpty()) {
             throw new IllegalArgumentException(to + " already has expenses");
         }
         List<PnlExpense> out = new ArrayList<>();

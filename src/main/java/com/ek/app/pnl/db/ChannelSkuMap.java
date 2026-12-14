@@ -25,12 +25,16 @@ import lombok.Setter;
 @NoArgsConstructor
 @Entity
 @Table(name = "pnl_channel_sku_map",
-        uniqueConstraints = @UniqueConstraint(name = "uq_pnl_sku_map", columnNames = { "channel", "channel_sku", "item_sku" }))
+        uniqueConstraints = @UniqueConstraint(name = "uq_pnl_sku_map_acct", columnNames = { "account_id", "channel", "channel_sku", "item_sku" }))
 public class ChannelSkuMap {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** The seller who owns this row (accounts.id). */
+    @Column(name = "account_id")
+    private Long accountId;
 
     @Column(name = "channel", length = 32, nullable = false)
     private String channel;

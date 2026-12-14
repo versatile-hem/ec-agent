@@ -19,13 +19,17 @@ import lombok.Setter;
 @NoArgsConstructor
 @Entity
 @Table(name = "pnl_channel_line", indexes = {
-        @Index(name = "idx_pnl_line_month", columnList = "month, channel"),
+        @Index(name = "idx_pnl_line_acct_month", columnList = "account_id, month, channel"),
         @Index(name = "idx_pnl_line_upload", columnList = "upload_id") })
 public class PnlChannelLine {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** The seller who owns this row (accounts.id). */
+    @Column(name = "account_id")
+    private Long accountId;
 
     @Column(name = "upload_id", nullable = false)
     private Long uploadId;

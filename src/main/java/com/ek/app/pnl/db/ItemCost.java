@@ -24,12 +24,16 @@ import lombok.Setter;
 @NoArgsConstructor
 @Entity
 @Table(name = "pnl_item_cost",
-        uniqueConstraints = @UniqueConstraint(name = "uq_pnl_item_cost", columnNames = { "item_sku", "effective_from" }))
+        uniqueConstraints = @UniqueConstraint(name = "uq_pnl_item_cost_acct", columnNames = { "account_id", "item_sku", "effective_from" }))
 public class ItemCost {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    /** The seller who owns this row (accounts.id). */
+    @Column(name = "account_id")
+    private Long accountId;
 
     @Column(name = "item_sku", length = 64, nullable = false)
     private String itemSku;
