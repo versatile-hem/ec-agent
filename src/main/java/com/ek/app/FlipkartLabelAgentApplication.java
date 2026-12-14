@@ -17,6 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
     excludeFilters = @ComponentScan.Filter(type = FilterType.REGEX,
         pattern = "com\\.ek\\.app\\.productcatalog\\.(ProductController|ProductGraphQLController|ProductServiceImpl)"))
 @EntityScan(basePackages = {
+    "com.ek.app.analytics.infra.db",
     "com.ek.app.billing.infra.db",
     "com.ek.app.inventory.infra.db",
     "com.ek.app.productcatalog.infra.db",
