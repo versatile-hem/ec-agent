@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   adsAboveContribution, adsPctOfSales, avgSellingPrice, change, contribution, customerReturnRate, feesAmount, feesPct,
   hasData, needsActionItems, netMargin, netRevenue, parseMappedTo, pnlLines, prevMonthOf, productRevenue, productsFromListings,
-  productsMissingCost, returnRate, rtoRate, scopeReport, statusFor, topBottom, topSkuShare, trendPoints, worstStatus,
+  productsMissingCost, returnRate, rtoRate, scopeReport, statusFor, topBottom, topSkuShare, worstStatus,
+  financialYear, monthsBetween, periodTotals, rangeMonths, rowTotals, trendSeriesPoints,
 } from './metrics'
 import { moneyCompact } from '../format'
 
@@ -180,7 +181,7 @@ describe('needs action', () => {
   it('is empty for no report', () => expect(needsActionItems(null)).toEqual([]))
 })
 
-describe('P&L lines and trend', () => {
+describe('P&L lines', () => {
   it('the lines add up to the profit', () => {
     const credits = 20
     const s = { ...summary, settlement: 800, profit: 800 - 100 - 180 - 300 - 0 - 10 - 20 }
@@ -188,18 +189,6 @@ describe('P&L lines and trend', () => {
     const total = lines.filter((l) => l.kind !== 'total').reduce((t, l) => t + l.value, lines[0].value)
     expect(total).toBeCloseTo(s.profit, 5)
     expect(lines.at(-1).value).toBe(s.profit)
-  })
-  it('trend keeps only months with data, in the order given', () => {
-    const reports = {
-      '2026-09': { uploads: [], summary: { dispatchedUnits: 0, salesAmount: 0, outputGst: 0, profit: 0 } },
-      '2026-10': { uploads: [{}], summary: { salesAmount: 1180, outputGst: 180, profit: 100 } },
-      '2026-11': { uploads: [{}], summary: { salesAmount: 2360, outputGst: 360, ads: 150, profit: 400 } },
-    }
-    const pts = trendPoints(reports, ['2026-09', '2026-10', '2026-11'])
-    expect(pts.map((p) => p.month)).toEqual(['2026-10', '2026-11'])
-    expect(pts[1].margin).toBeCloseTo(20, 5)
-    expect(pts[1].sales).toBe(2360)
-    expect(pts[1].ads).toBe(150)
   })
 })
 
@@ -211,5 +200,58 @@ describe('compact rupees', () => {
     expect(moneyCompact(950)).toBe('₹950')
     expect(moneyCompact(-460123)).toBe('-₹4.6L')
     expect(moneyCompact(null)).toBe('–')
+  })
+})
+
+describe('financial year and trend ranges', () => {
+  it('a financial year runs April to March and is named by its two years', () => {
+    expect(financialYear('2026-11')).toEqual({ start: '2026-04', end: '2027-03', label: 'FY 26-27' })
+    expect(financialYear('2027-03')).toEqual({ start: '2026-04', end: '2027-03', label: 'FY 26-27' })
+    expect(financialYear('2027-04').label).toBe('FY 27-28')
+    expect(financialYear('2026-04').start).toBe('2026-04')
+  })
+  it('lists months across a year end', () => {
+    expect(monthsBetween('2026-11', '2027-02')).toEqual(['2026-11', '2026-12', '2027-01', '2027-02'])
+    expect(monthsBetween('2026-11', '2026-11')).toEqual(['2026-11'])
+    expect(monthsBetween('2026-12', '2026-11')).toEqual([])
+  })
+  it('range months end at the picked month, or cover the whole financial year', () => {
+    expect(rangeMonths('6m', '2026-11')).toEqual(['2026-06', '2026-07', '2026-08', '2026-09', '2026-10', '2026-11'])
+    expect(rangeMonths('6m', '2027-02')).toEqual(['2026-09', '2026-10', '2026-11', '2026-12', '2027-01', '2027-02'])
+    expect(rangeMonths('12m', '2026-11')).toHaveLength(12)
+    expect(rangeMonths('12m', '2026-11')[0]).toBe('2025-12')
+    expect(rangeMonths('fy', '2026-11')).toHaveLength(12)
+    expect(rangeMonths('fy', '2026-11')[0]).toBe('2026-04')
+    expect(rangeMonths('fy', '2026-11').at(-1)).toBe('2027-03')
+  })
+  const rows = [
+    { month: '2026-10', summary: { salesAmount: 1000, outputGst: 150, ads: 50, profit: 100, netUnits: 10 }, byChannel: { FLIPKART: { salesAmount: 600, outputGst: 90, ads: 30, profit: 70, netUnits: 6 } } },
+    { month: '2026-11', summary: { salesAmount: 2000, outputGst: 300, ads: 150, profit: -40, netUnits: 20 }, byChannel: { MEESHO: { salesAmount: 2000, outputGst: 300, ads: 150, profit: -40, netUnits: 20 } } },
+  ]
+  it('a month without a report is a gap, not a zero', () => {
+    const pts = trendSeriesPoints(rows, ['2026-09', '2026-10', '2026-11'], 'ALL')
+    expect(pts[0].values).toEqual({ sales: null, profit: null, ads: null })
+    expect(pts[1].values).toEqual({ sales: 1000, profit: 100, ads: 50 })
+    expect(pts[2].values.profit).toBe(-40)
+  })
+  it('a channel filter picks that channel, and a channel with no lines counts as zero', () => {
+    const pts = trendSeriesPoints(rows, ['2026-10', '2026-11'], 'FLIPKART')
+    expect(pts[0].values.sales).toBe(600)
+    expect(pts[1].values).toEqual({ sales: 0, profit: 0, ads: 0 })
+    expect(rowTotals(rows[0], 'ALL').salesAmount).toBe(1000)
+  })
+  it('period totals add up only the months that have a report and say how many', () => {
+    const t = periodTotals(rows, '2026-04', '2026-11', 'ALL')
+    expect(t.salesAmount).toBe(3000)
+    expect(t.profit).toBe(60)
+    expect(t.ads).toBe(200)
+    expect(t.netUnits).toBe(30)
+    expect(t.months).toBe(2)
+    expect(t.expected).toBe(8)
+    expect(netMargin(t)).toBeCloseTo((60 / (3000 - 450)) * 100, 5)
+  })
+  it('period totals ignore months outside the range', () => {
+    expect(periodTotals(rows, '2026-11', '2026-11', 'ALL').salesAmount).toBe(2000)
+    expect(periodTotals(rows, '2027-01', '2027-03', 'ALL')).toMatchObject({ salesAmount: 0, months: 0, expected: 3 })
   })
 })

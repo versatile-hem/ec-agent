@@ -214,6 +214,35 @@ class SellerIsolationTest {
     }
 
     @Test
+    void trendListsOnlyMonthsWithReportsInRangeAndOnlyForTheSeller() throws Exception {
+        Long aliceId = accountRepo.findByEmailIgnoreCase("alice@example.com").orElseThrow().getId();
+        // a financial year far from the other tests: 2031-04 to 2032-03
+        for (String m : List.of("2031-11", "2031-05", "2030-12", "2032-04")) {
+            var u = new com.ek.app.pnl.db.PnlUpload();
+            u.setAccountId(aliceId);
+            u.setChannel("MEESHO");
+            u.setReportType("CATALOG_PROFIT");
+            u.setMonth(m);
+            u.setFileName("trend.csv");
+            u.setRowCount(1);
+            uploadRepo.save(u);
+        }
+        JsonNode rows = getJson("/api/pnl/trend?from=2031-04&to=2032-03", alice);
+        assertEquals(List.of("2031-05", "2031-11"), java.util.stream.StreamSupport.stream(rows.spliterator(), false).map((n) -> n.get("month").asText()).toList(),
+                "oldest first, only months with a report, nothing outside the range");
+        assertTrue(rows.get(0).get("summary").has("salesAmount") && rows.get(0).get("summary").has("profit"));
+        assertTrue(rows.get(0).has("byChannel"));
+        assertFalse(rows.get(0).has("listings"), "the trend must not carry the listings");
+        assertEquals(0, getJson("/api/pnl/trend?from=2031-04&to=2032-03", bob).size(), "Bob has no months");
+
+        int reversed = mvc.perform(get("/api/pnl/trend?from=2032-03&to=2031-04").header("Authorization", alice)).andReturn().getResponse().getStatus();
+        int tooLong = mvc.perform(get("/api/pnl/trend?from=2029-01&to=2031-12").header("Authorization", alice)).andReturn().getResponse().getStatus();
+        int garbage = mvc.perform(get("/api/pnl/trend?from=soon&to=later").header("Authorization", alice)).andReturn().getResponse().getStatus();
+        assertTrue(reversed == 400 && tooLong == 400 && garbage == 400, "bad ranges are client errors: " + reversed + ", " + tooLong + ", " + garbage);
+        mvc.perform(get("/api/pnl/trend?from=2031-04&to=2032-03")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void uploadsAndReportsAreSeparateAndSameMonthDoesNotClash() throws Exception {
         String csv = "Catalog ID,Catalog Name,Total Orders,Net Sales\n1,Test,3,300\n";
         MockMultipartFile f = new MockMultipartFile("file", "x_2026-11-01_2026-11-30.csv", "text/csv", csv.getBytes());

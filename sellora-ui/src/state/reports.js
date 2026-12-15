@@ -1,9 +1,9 @@
 // Loads and remembers P&L reports by month, so moving between pages does not fetch the same month again.
 // refreshReports() forgets everything: call it after an upload, a mapping, a cost or an expense changes.
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { getMonths, getReport } from '../api'
+import { getMonths, getReport, getTrend } from '../api'
 
-const store = { reports: new Map(), inflight: new Map(), version: 0, subs: new Set() }
+const store = { reports: new Map(), inflight: new Map(), trends: new Map(), version: 0, subs: new Set() }
 const subscribe = (fn) => {
   store.subs.add(fn)
   return () => store.subs.delete(fn)
@@ -27,6 +27,7 @@ export function loadReport(month) {
 export function refreshReports() {
   store.reports.clear()
   store.inflight.clear()
+  store.trends.clear()
   store.version += 1
   store.subs.forEach((f) => f())
 }
@@ -76,4 +77,25 @@ export function useMonths() {
     }
   }, [version])
   return state
+}
+
+/** Monthly totals for a range of months, for the trend chart and the year so far: { rows, loading, error }. Forgotten by refreshReports(). */
+export function useTrend(from, to) {
+  const version = useVersion()
+  const key = `${from}|${to}`
+  const [state, setState] = useState({ rows: [], error: '', key: '' })
+  useEffect(() => {
+    let live = true
+    const cached = store.trends.get(key)
+    const run = cached ? Promise.resolve(cached) : getTrend(from, to).then((rows) => {
+      store.trends.set(key, rows)
+      return rows
+    })
+    run.then((rows) => live && setState({ rows, error: '', key })).catch((e) => live && setState({ rows: [], error: e.message, key }))
+    return () => {
+      live = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, version])
+  return { rows: state.rows, error: state.error, loading: state.key !== key }
 }

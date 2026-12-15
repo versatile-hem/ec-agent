@@ -78,6 +78,26 @@ public class PnlController {
         return masterData.months();
     }
 
+    /**
+     * Monthly totals for a range, oldest first, only for months that have uploaded reports (a month without
+     * one is simply absent, never a row of zeros). from and to look like 2026-04. At most 24 months at a time.
+     */
+    @GetMapping("/trend")
+    public List<PnlReportService.TrendRow> trend(@RequestParam String from, @RequestParam String to) {
+        java.time.YearMonth a = java.time.YearMonth.parse(from.trim());
+        java.time.YearMonth b = java.time.YearMonth.parse(to.trim());
+        if (b.isBefore(a)) throw new IllegalArgumentException("to must not be before from");
+        if (java.time.temporal.ChronoUnit.MONTHS.between(a, b) > 23) throw new IllegalArgumentException("Ask for at most 24 months at a time");
+        List<String> months = masterData.months().stream()
+                .filter(m -> {
+                    java.time.YearMonth y = java.time.YearMonth.parse(m);
+                    return !y.isBefore(a) && !y.isAfter(b);
+                })
+                .sorted()
+                .toList();
+        return reportService.trend(months);
+    }
+
     @GetMapping("/report")
     public PnlReportService.Report report(@RequestParam String month) {
         return reportService.build(month);

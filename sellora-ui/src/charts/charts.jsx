@@ -85,15 +85,17 @@ function niceStep(raw) {
 }
 
 /**
- * Several lines over the same months. points: [{ label, values: { [seriesKey]: number } }],
- * series: [{ key, label, color, dashed }]. The legend switches lines on and off (one stays on), and
- * hovering, touching or arrow keys show every value for one month. Money in the tooltip is written in full.
+ * Several lines over the same months. points: [{ label, values: { [seriesKey]: number | null } }],
+ * series: [{ key, label, color, dashed }]. A null value is a gap: the line breaks there and no dot is drawn.
+ * The legend switches lines on and off (one stays on), and hovering, touching or arrow keys show every
+ * value for one month. Money in the tooltip is written in full.
  */
 export function LineChart({ points, series, format = moneyCompact, formatFull = money, height = 280, name = 'Trend' }) {
   const [ref, W] = useWidth()
   const [off, setOff] = useState(() => new Set())
   const [hover, setHover] = useState(null)
-  if (points.length < 2) return <p className="muted small">A trend needs at least two months of uploaded reports.</p>
+  const has = (p) => Object.values(p.values).some((v) => v != null)
+  if (points.filter(has).length < 2) return <p className="muted small">A trend needs at least two months of uploaded reports.</p>
 
   const live = series.filter((x) => !off.has(x.key))
   const toggle = (key) => {
@@ -105,7 +107,8 @@ export function LineChart({ points, series, format = moneyCompact, formatFull = 
 
   const H = height
   const pad = { l: 56, r: 20, t: 14, b: 30 }
-  const all = live.flatMap((x) => points.map((p) => p.values[x.key] ?? 0))
+  const crowded = (W - pad.l - pad.r) / points.length < 58 // twelve months in a narrow chart: show 'Apr', not 'Apr 26'
+  const all = live.flatMap((x) => points.map((p) => p.values[x.key])).filter((v) => v != null)
   const rawLo = Math.min(0, ...all)
   const rawHi = Math.max(0, ...all)
   const step = niceStep((rawHi - rawLo || 1) / 4)
@@ -144,7 +147,7 @@ export function LineChart({ points, series, format = moneyCompact, formatFull = 
           <>
             <svg
               className="chart" width={W} height={H} viewBox={`0 0 ${W} ${H}`} tabIndex={0} role="img"
-              aria-label={`${name}: ${points.map((p) => `${p.label} ${live.map((x2) => `${x2.label} ${format(p.values[x2.key] ?? 0)}`).join(', ')}`).join('; ')}`}
+              aria-label={`${name}: ${points.map((p) => `${p.label} ${has(p) ? live.map((x2) => `${x2.label} ${p.values[x2.key] == null ? 'none' : format(p.values[x2.key])}`).join(', ') : 'no report'}`).join('; ')}`}
               onPointerMove={(e) => at(e.clientX, e.currentTarget)} onPointerDown={(e) => at(e.clientX, e.currentTarget)}
               onPointerLeave={(e) => e.pointerType === 'mouse' && setHover(null)} onKeyDown={onKey} onBlur={() => setHover(null)}
             >
@@ -155,27 +158,33 @@ export function LineChart({ points, series, format = moneyCompact, formatFull = 
                 </g>
               ))}
               {points.map((p, i) => (
-                <text key={p.label} x={x(i)} y={H - 8} textAnchor="middle" className="chart-axis">{p.label}</text>
+                <text key={p.label} x={x(i)} y={H - 8} textAnchor="middle" className="chart-axis">{crowded ? p.label.split(' ')[0] : p.label}</text>
               ))}
               {hover != null && <line x1={x(hover)} x2={x(hover)} y1={pad.t} y2={H - pad.b} stroke="var(--text-muted)" strokeWidth="1" strokeDasharray="3 3" />}
               {live.map((x2) => (
                 <g key={x2.key}>
                   <path
-                    d={points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.values[x2.key] ?? 0).toFixed(1)}`).join(' ')}
+                    d={points.map((p, i) => {
+                      const v = p.values[x2.key]
+                      if (v == null) return ''
+                      return `${points[i - 1]?.values[x2.key] == null ? 'M' : 'L'}${x(i).toFixed(1)},${y(v).toFixed(1)}`
+                    }).join(' ')}
                     fill="none" stroke={x2.color} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" strokeDasharray={x2.dashed ? '6 4' : undefined}
                   />
-                  {points.map((p, i) => (
-                    <circle key={p.label} cx={x(i)} cy={y(p.values[x2.key] ?? 0)} r={hover === i ? 6 : 4} fill="var(--surface)" stroke={x2.color} strokeWidth="2.5" />
-                  ))}
+                  {points.map((p, i) => (p.values[x2.key] == null ? null : (
+                    <circle key={p.label} cx={x(i)} cy={y(p.values[x2.key])} r={hover === i ? 6 : 4} fill="var(--surface)" stroke={x2.color} strokeWidth="2.5" />
+                  )))}
                 </g>
               ))}
             </svg>
             {hover != null && (
               <div className="chart-tip" style={{ left: tipLeft }} role="status">
                 <b>{points[hover].label}</b>
-                {live.map((x2) => (
-                  <div key={x2.key}><i style={{ background: x2.color }} />{x2.label}<span>{formatFull(points[hover].values[x2.key] ?? 0)}</span></div>
-                ))}
+                {has(points[hover])
+                  ? live.map((x2) => (
+                    <div key={x2.key}><i style={{ background: x2.color }} />{x2.label}<span>{points[hover].values[x2.key] == null ? '–' : formatFull(points[hover].values[x2.key])}</span></div>
+                  ))
+                  : <div className="muted">No report uploaded for this month</div>}
               </div>
             )}
           </>

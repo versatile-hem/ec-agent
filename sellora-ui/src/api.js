@@ -155,6 +155,11 @@ export async function getMonths() {
   return (await call('/api/pnl/months')).json()
 }
 
+/** Monthly totals from 'YYYY-MM' to 'YYYY-MM' (at most 24 months): [{ month, summary, byChannel }], only months that have reports. */
+export async function getTrend(from, to) {
+  return (await call(`/api/pnl/trend?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`)).json()
+}
+
 export async function getExpenses(month) {
   return (await call(`/api/pnl/expenses?month=${encodeURIComponent(month)}`)).json()
 }

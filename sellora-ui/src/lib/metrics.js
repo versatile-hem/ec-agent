@@ -248,14 +248,75 @@ export function pnlLines(summary, listings) {
   ]
 }
 
-/** Points for the trend chart, oldest first (sales, ads, profit, net revenue and margin of each month). reports is { 'YYYY-MM': report }; only months with data are used. */
-export function trendPoints(reports, months) {
-  return months
-    .filter((m) => hasData(reports[m]))
-    .map((m) => {
-      const s = reports[m].summary
-      return { month: m, profit: n(s.profit), revenue: netRevenue(s), margin: netMargin(s), sales: n(s.salesAmount), ads: n(s.ads) }
-    })
+const ym = (y, m) => `${y}-${String(m).padStart(2, '0')}`
+
+/** Months from a to b inclusive as 'YYYY-MM', oldest first. */
+export function monthsBetween(a, b) {
+  const out = []
+  let [y, m] = a.split('-').map(Number)
+  const [ey, em] = b.split('-').map(Number)
+  while (y < ey || (y === ey && m <= em)) {
+    out.push(ym(y, m))
+    m += 1
+    if (m > 12) {
+      m = 1
+      y += 1
+    }
+  }
+  return out
+}
+
+/** The Indian financial year (April to March) that holds a month: { start: '2026-04', end: '2027-03', label: 'FY 26-27' }. */
+export function financialYear(month) {
+  const [y, m] = month.split('-').map(Number)
+  const startYear = m >= 4 ? y : y - 1
+  return { start: ym(startYear, 4), end: ym(startYear + 1, 3), label: `FY ${String(startYear).slice(2)}-${String(startYear + 1).slice(2)}` }
+}
+
+export const RANGES = ['6m', 'fy', '12m']
+
+/** The months a trend range covers: '6m' and '12m' end at `month`; 'fy' is the whole financial year that holds it. */
+export function rangeMonths(range, month) {
+  if (range === 'fy') {
+    const f = financialYear(month)
+    return monthsBetween(f.start, f.end)
+  }
+  const count = range === '12m' ? 12 : 6
+  let [y, m] = month.split('-').map(Number)
+  m -= count - 1
+  while (m < 1) {
+    m += 12
+    y -= 1
+  }
+  return monthsBetween(ym(y, m), month)
+}
+
+/** A trend row's totals for one channel. 'ALL' is the whole month; a channel with no lines that month counts as zero. */
+export const rowTotals = (row, channel) => (!channel || channel === 'ALL' ? row.summary : row.byChannel?.[channel] || ZERO)
+
+/**
+ * One chart point per month. rows come from GET /api/pnl/trend (only months with a report).
+ * A month with no report gets null values, so the chart leaves a gap and never draws a made-up zero.
+ */
+export function trendSeriesPoints(rows, months, channel) {
+  const byMonth = new Map((rows || []).map((r) => [r.month, r]))
+  return months.map((month) => {
+    const row = byMonth.get(month)
+    if (!row) return { month, values: { sales: null, profit: null, ads: null } }
+    const t = rowTotals(row, channel)
+    return { month, values: { sales: n(t.salesAmount), profit: n(t.profit), ads: n(t.ads) } }
+  })
+}
+
+/** Sums of the months from..to that have a report, plus how many months were counted out of how many there are. */
+export function periodTotals(rows, from, to, channel) {
+  const used = (rows || []).filter((r) => r.month >= from && r.month <= to).map((r) => rowTotals(r, channel))
+  const add = (key) => used.reduce((t, x) => t + n(x[key]), 0)
+  return {
+    salesAmount: add('salesAmount'), outputGst: add('outputGst'), ads: add('ads'), profit: add('profit'),
+    netUnits: add('netUnits'), dispatchedUnits: add('dispatchedUnits'), returnedUnits: add('returnedUnits'),
+    months: used.length, expected: monthsBetween(from, to).length,
+  }
 }
 
 /** The month before 'YYYY-MM' as 'YYYY-MM'. */

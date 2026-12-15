@@ -10,10 +10,11 @@ import { moneyCompact, monthShort, num, pct, money2 } from '../format'
 import { itemLink, productLink } from '../lib/links'
 import {
   adsAboveContribution, adsPctOfSales, change, customerReturnRate, feesPct, needsActionItems, netMargin, netRevenue, productsMissingCost,
-  returnRate, rtoRate, scopeReport, statusFor, taxCreditsTotal, topBottom, topSkuShare, trendPoints, worstStatus,
+  returnRate, rtoRate, statusFor, taxCreditsTotal, topBottom, topSkuShare, worstStatus,
+  financialYear, periodTotals, rangeMonths, trendSeriesPoints,
 } from '../lib/metrics'
-import { link } from '../site/route'
-import { useMonths, useReports } from '../state/reports'
+import { link, setQuery, useQueryParam } from '../site/route'
+import { useTrend } from '../state/reports'
 import { usePageData } from '../state/usePageData'
 
 /** A department card: title (a link), a status dot and a few numbers, each a link to the page behind it. */
@@ -36,6 +37,7 @@ const Metric = ({ label, value, to, sub }) => (
   </a>
 )
 
+const RANGE_LABELS = { '6m': '6 months', fy: 'Financial year', '12m': '12 months' }
 const TREND_SERIES = [
   { key: 'sales', label: 'Sales', color: 'var(--chart-1)' },
   { key: 'profit', label: 'Profit', color: 'var(--pos)' },
@@ -45,16 +47,17 @@ const TREND_SERIES = [
 export default function CommandCenter() {
   const d = usePageData()
   const th = useMemo(() => loadThresholds(), [])
-  const { months } = useMonths()
-
-  // the last 6 months that have uploaded reports, up to the one selected
-  const trendMonths = useMemo(() => months.filter((m) => m <= d.month).slice(0, 6).reverse(), [months, d.month])
-  const trend = useReports(trendMonths)
-  // the chart follows the channel picked at the top
-  const scopedTrend = useMemo(
-    () => Object.fromEntries(Object.entries(trend.reports).map(([m, rep]) => [m, scopeReport(rep, d.channel)])),
-    [trend.reports, d.channel],
-  )
+  // the chart's range lives in the address (?range=fy), like the month and channel
+  const rangeParam = useQueryParam('range')
+  const range = RANGE_LABELS[rangeParam] ? rangeParam : '6m'
+  const fy = financialYear(d.month)
+  const chartMonths = useMemo(() => rangeMonths(range, d.month), [range, d.month])
+  // one call covers the chart and the year-to-date cards
+  const from = [chartMonths[0], fy.start].sort()[0]
+  const to = [chartMonths.at(-1), fy.end].sort().at(-1)
+  const trend = useTrend(from, to)
+  const yearSoFar = useMemo(() => periodTotals(trend.rows, fy.start, d.month, d.channel), [trend.rows, fy.start, d.month, d.channel])
+  const trendPts = useMemo(() => trendSeriesPoints(trend.rows, chartMonths, d.channel), [trend.rows, chartMonths, d.channel])
 
   const r = d.report
   const s = r?.summary
@@ -92,6 +95,25 @@ export default function CommandCenter() {
               <div className="kpi-sub muted small">What the marketplaces owe you and what has arrived. Coming soon.</div>
             </div>
           </div>
+
+          <Section
+            title={`${fy.label} so far`}
+            info="Added up from April to the month you picked, using only the months that have an uploaded report. Months without a report are not counted, so upload them to complete the year."
+          >
+            {trend.error ? null : trend.loading ? (
+              <div className="skeleton-block" style={{ height: 96 }} />
+            ) : yearSoFar.months === 0 ? (
+              <p className="muted small">No uploaded reports between {monthShort(fy.start)} and {monthShort(d.month)} yet.</p>
+            ) : (
+              <div className="kpis">
+                <Kpi label="Sales" to="/app/sales/overview" value={moneyCompact(yearSoFar.salesAmount)} sub={`${yearSoFar.months} of ${yearSoFar.expected} months have reports`} info="What customers paid since April, GST included." />
+                <Kpi label="Net profit" to="/app/finance/pnl" value={moneyCompact(yearSoFar.profit)} tone={yearSoFar.profit < 0 ? 'neg' : 'pos'} sub={`${yearSoFar.months} of ${yearSoFar.expected} months have reports`} info="What is left after fees, GST, ads, product cost and expenses, added up month by month." />
+                <Kpi label="Ad spend" to="/app/marketing/ads" value={moneyCompact(yearSoFar.ads)} sub={pct(adsPctOfSales(yearSoFar)) + ' of sales'} info="What you paid for ads since April." />
+                <Kpi label="Net margin" to="/app/finance/pnl" value={pct(netMargin(yearSoFar))} sub="profit as a share of net revenue" info="Profit as a share of net revenue for the whole period. 10% means ₹10 left from every ₹100 sold." />
+                <Kpi label="Units sold" to="/app/sales/product" value={num(yearSoFar.netUnits)} sub="after returns" info="Items you really sold since April: sent out, minus the ones that came back." />
+              </div>
+            )}
+          </Section>
 
           <Section title="Departments" info="Each card shows how one part of the business is doing. Click a card or any number to open it.">
             <div className="depts">
@@ -144,13 +166,29 @@ export default function CommandCenter() {
               {view.items.length > 5 && <p className="muted small">{view.items.length - 5} more in the bell at the top right.</p>}
             </Section>
 
-            <Section title="Sales, profit and ads" info="Month by month, for the last months that have uploaded reports. Sales is what customers paid, GST included. Hover a month for the exact figures, and click a name to hide or show its line.">
+            <Section
+              title="Sales, profit and ads"
+              info="Month by month. Sales is what customers paid, GST included. Hover a month for the exact figures, and click a name to hide or show its line. A month without an uploaded report is left blank."
+              actions={
+                <div className="seg" role="group" aria-label="Months shown">
+                  {Object.entries(RANGE_LABELS).map(([key, label]) => (
+                    <button key={key} type="button" aria-pressed={range === key} onClick={() => setQuery({ range: key === '6m' ? null : key })}>{label}</button>
+                  ))}
+                </div>
+              }
+            >
               <div className="card">
-                <LineChart
-                  name="Sales, profit and ad spend"
-                  series={TREND_SERIES}
-                  points={trendPoints(scopedTrend, trendMonths).map((p) => ({ label: monthShort(p.month), values: { sales: p.sales, profit: p.profit, ads: p.ads } }))}
-                />
+                {trend.error
+                  ? <div className="alert error" role="alert">Could not load the trend: {trend.error}</div>
+                  : trend.loading
+                    ? <div className="skeleton-block" style={{ height: 280 }} />
+                    : (
+                      <LineChart
+                        name="Sales, profit and ad spend"
+                        series={TREND_SERIES}
+                        points={trendPts.map((p) => ({ label: monthShort(p.month), values: p.values }))}
+                      />
+                    )}
               </div>
             </Section>
           </div>

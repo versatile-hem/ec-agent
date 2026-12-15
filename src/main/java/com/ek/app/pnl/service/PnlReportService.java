@@ -90,6 +90,24 @@ public class PnlReportService {
             List<Map<String, Object>> uploads, Map<String, Object> settings) {
     }
 
+    /** One month of the trend: the report's totals without its listings, so a year costs little to send. */
+    public record TrendRow(String month, Map<String, Object> summary, Map<String, Map<String, Object>> byChannel) {
+    }
+
+    /** The totals of each of these months (oldest first as given), for the trend chart and the year-to-date cards. */
+    public List<TrendRow> trend(List<String> months) {
+        return months.stream().map(m -> {
+            Report r = build(m);
+            // a month whose upload produced no lines has no money keys; give the chart zeros, not holes
+            Map<String, Object> summary = new LinkedHashMap<>(r.summary());
+            for (String k : List.of("dispatchedUnits", "returnedUnits", "netUnits", "salesAmount", "settlement", "ads", "outputGst",
+                    "productCost", "returnLoss", "perUnitExpenses", "fixedExpenseShare", "profit")) {
+                summary.putIfAbsent(k, BigDecimal.ZERO);
+            }
+            return new TrendRow(m, summary, r.byChannel());
+        }).toList();
+    }
+
     // ------------------------------------------------------------------ calculation
 
     public Report build(String monthIn) {
