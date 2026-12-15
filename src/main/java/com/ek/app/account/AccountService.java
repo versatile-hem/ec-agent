@@ -30,6 +30,12 @@ public class AccountService {
             n.setEmail(e);
             n.setRole(role);
             n.setCreatedAt(Instant.now());
+            if (Account.ROLE_ADMIN.equals(role)) {
+                n.setPlan(SubscriptionService.STAFF);
+            } else {
+                n.setPlan(SubscriptionService.TRIAL);
+                n.setTrialEndsAt(n.getCreatedAt().plus(SubscriptionService.TRIAL_DAYS, java.time.temporal.ChronoUnit.DAYS));
+            }
             return repo.save(n);
         });
     }
