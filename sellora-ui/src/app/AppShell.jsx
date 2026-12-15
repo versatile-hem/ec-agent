@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { getProfile } from '../api'
 import AskPanel from '../components/AskPanel'
+import PlanBanner from '../components/billing/PlanBanner'
 import ProductDrawer from '../components/ProductDrawer'
 import { ToastProvider } from '../components/Toast'
 import { rolesFor } from '../config/nav'
@@ -10,6 +11,9 @@ import BottomBar from './BottomBar'
 import { normalise, ROUTES } from './routes'
 import Sidebar from './Sidebar'
 import Topbar from './Topbar'
+
+// pages where the month and channel pickers mean nothing
+const NO_FILTERS = new Set(['/app/profile', '/app/settings', '/app/billing', '/app/admin/accounts'])
 
 /** The signed-in app: menu, top bar, the page for the current address, and the panels that slide over it. */
 export default function AppShell({ theme, toggleTheme, onLogout }) {
@@ -56,8 +60,9 @@ export default function AppShell({ theme, toggleTheme, onLogout }) {
         <div className="content">
           <Topbar
             title={route?.title || 'Page not found'} subtitle={route?.subtitle} profile={profile} theme={theme} onTheme={toggleTheme}
-            onLogout={onLogout} onMenu={() => setMenu(true)} onAsk={() => setAsk(true)} alertsOpen={alerts} onAlerts={() => setAlerts(!alerts)}
+            onLogout={onLogout} onMenu={() => setMenu(true)} onAsk={() => setAsk(true)} alertsOpen={alerts} onAlerts={() => setAlerts(!alerts)} showFilters={!NO_FILTERS.has(path)}
           />
+          <PlanBanner />
           <main id="main-content">
             {!route ? (
               <div className="card"><p>There is no page at this address.</p><a className="btn primary" href={`#${link('/app')}`}>Back to the Command Center</a></div>

@@ -233,3 +233,25 @@ td.row-actions { display: table-cell; text-align: right; white-space: nowrap; }
 .seg button + button { border-left: 1px solid var(--border); }
 .seg button:hover { background: var(--surface-2); }
 .seg button[aria-pressed='true'] { background: var(--primary); color: #fff; }
+
+/* ---------- plan banner and billing ---------- */
+.plan-banner { margin-bottom: var(--sp-4); }
+.plan-now { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-4); margin-bottom: var(--sp-4); border-left: 4px solid var(--border); }
+.plan-now h2 { font-size: var(--fs-24); margin: var(--sp-1) 0; }
+.plan-now p { margin: 0 0 var(--sp-2); }
+.plan-now.info { border-left-color: var(--primary); }
+.plan-now.ok { border-left-color: var(--pos); }
+.plan-now.warn { border-left-color: var(--warning, #b26b00); }
+.plan-now.bad { border-left-color: var(--neg); }
+.bill-plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: var(--sp-4); margin-bottom: var(--sp-3); align-items: stretch; }
+.bill-plan { display: flex; flex-direction: column; gap: var(--sp-2); }
+.bill-plan.featured { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary), var(--shadow-card); }
+.bill-plan.current { background: var(--surface-2); }
+.bill-plan h3 { margin: 0; }
+.bill-price { margin: var(--sp-1) 0 0; font-size: var(--fs-14); }
+.bill-price b { font-size: var(--fs-32); font-family: var(--font-display); font-weight: 600; }
+.bill-plan ul { list-style: none; padding: 0; margin: 0 0 var(--sp-3); display: flex; flex-direction: column; gap: var(--sp-2); flex: 1; }
+.bill-plan li { padding-left: 18px; position: relative; font-size: var(--fs-14); }
+.bill-plan li::before { content: ''; position: absolute; left: 2px; top: 7px; width: 8px; height: 8px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.row-actions { display: flex; flex-wrap: wrap; gap: var(--sp-1); justify-content: flex-end; }
+.pill.neg { background: var(--neg-bg); color: var(--neg); }

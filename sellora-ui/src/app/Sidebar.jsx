@@ -65,6 +65,7 @@ export default function Sidebar({ path, role, profile, open, theme, onTheme, onL
         {NAV.filter((g) => canAccess(role, g.roles)).map(renderItem)}
         <hr className="nav-divider" />
         {NAV_FOOT.filter((g) => canAccess(role, g.roles)).map(renderItem)}
+        {profile?.role === 'ADMIN' && renderItem({ id: 'admin-accounts', label: 'Accounts (staff)', icon: 'gear', path: '/app/admin/accounts' })}
       </nav>
       <div className="sidebar-foot">
         {profile && (

@@ -47,6 +47,7 @@ export const NAV = [
 export const NAV_FOOT = [
   { id: 'upload', label: 'Upload reports', icon: 'upload', path: '/app/upload', roles: [OWNER, ACCOUNTANT] },
   { id: 'ask', label: 'Ask Tamqor', icon: 'spark', action: 'ask', roles: [OWNER] },
+  { id: 'billing', label: 'Plan & billing', icon: 'rupee', path: '/app/billing', roles: [OWNER] },
   { id: 'settings', label: 'Settings', icon: 'gear', path: '/app/settings', roles: [OWNER] },
 ]
 
