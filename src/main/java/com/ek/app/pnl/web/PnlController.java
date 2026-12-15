@@ -130,8 +130,12 @@ public class PnlController {
 
     // ------------------------------------------------------------------ cost prices
 
-    public record CostRequest(String itemSku, String itemName, BigDecimal costPrice, BigDecimal saleGstRate,
-            String effectiveFrom) {
+    /**
+     * Send either costPrice (one final number), or purchasePrice with optional purchaseGst and packingCost.
+     * With purchasePrice the server adds the parts up and ignores costPrice.
+     */
+    public record CostRequest(String itemSku, String itemName, BigDecimal costPrice, BigDecimal purchasePrice,
+            BigDecimal purchaseGst, BigDecimal packingCost, BigDecimal saleGstRate, String effectiveFrom) {
     }
 
     @GetMapping("/costs")
@@ -150,12 +154,13 @@ public class PnlController {
                 throw new IllegalArgumentException("effectiveFrom must look like 2026-11-01");
             }
         }
-        ItemCost saved = masterData.setCost(req.itemSku(), req.itemName(), req.costPrice(), req.saleGstRate(), from);
+        ItemCost saved = masterData.setCost(req.itemSku(), req.itemName(), req.costPrice(), req.purchasePrice(), req.purchaseGst(),
+                req.packingCost(), req.saleGstRate(), from);
         reportService.refreshGst(null);
         return saved;
     }
 
-    /** CSV: item_sku,item_name,cost_price,sale_gst_rate,effective_from */
+    /** CSV: item_sku,item_name,purchase_price,purchase_gst,packing_cost,sale_gst_rate,effective_from (or cost_price instead of the first three money columns) */
     @PostMapping(value = "/costs/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> importCosts(@RequestPart("file") MultipartFile file) throws IOException {
         Map<String, Object> result = masterData.importCosts(file.getInputStream());

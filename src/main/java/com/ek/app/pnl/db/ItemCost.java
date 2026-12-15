@@ -41,9 +41,24 @@ public class ItemCost {
     @Column(name = "item_name", length = 255)
     private String itemName;
 
-    /** Landed purchase cost per unit, EXCLUDING GST (the GST paid is claimed as input credit). */
+    /**
+     * Landed cost of one sale unit: buying price before GST, plus any purchase GST you cannot claim, plus packing.
+     * When the three parts below are stored, this is always their sum.
+     */
     @Column(name = "cost_price", precision = 12, scale = 2, nullable = false)
     private BigDecimal costPrice;
+
+    /** Buying price of one sale unit before GST (a pack of 12 is the price of the whole pack). Null for rows saved without a breakdown. */
+    @Column(name = "purchase_price", precision = 12, scale = 2)
+    private BigDecimal purchasePrice;
+
+    /** Purchase GST you cannot claim back, per sale unit. Zero when you claim it all. Null when no breakdown was saved. */
+    @Column(name = "purchase_gst", precision = 12, scale = 2)
+    private BigDecimal purchaseGst;
+
+    /** Packing material per sale unit. Null when no breakdown was saved. */
+    @Column(name = "packing_cost", precision = 12, scale = 2)
+    private BigDecimal packingCost;
 
     /** GST % you charge customers on this product (output GST), e.g. 12 or 18. */
     @Column(name = "sale_gst_rate", precision = 5, scale = 2)

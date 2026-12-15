@@ -88,13 +88,17 @@ export async function setMapping({ channel, channelSku, items }) {
   ).json()
 }
 
-/** Adds a product or changes its cost. effectiveFrom ('2026-11-01') is optional; empty means every month. */
-export async function setCost({ itemSku, itemName, costPrice, saleGstRate, effectiveFrom }) {
+/**
+ * Adds a product or changes its cost. The cost per unit is worked out by the server as
+ * purchasePrice + purchaseGst (the part you cannot claim back) + packingCost.
+ * effectiveFrom ('2026-11-01') is optional; empty means every month.
+ */
+export async function setCost({ itemSku, itemName, purchasePrice, purchaseGst, packingCost, saleGstRate, effectiveFrom }) {
   return (
     await call('/api/pnl/costs', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ itemSku, itemName, costPrice, saleGstRate, effectiveFrom: effectiveFrom || null }),
+      body: JSON.stringify({ itemSku, itemName, purchasePrice, purchaseGst, packingCost, saleGstRate, effectiveFrom: effectiveFrom || null }),
     })
   ).json()
 }

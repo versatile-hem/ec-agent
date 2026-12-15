@@ -84,6 +84,60 @@ class SellerIsolationTest {
         assertEquals(55, firstCost(getJson("/api/pnl/costs", bob), sku), 0.001);
     }
 
+    JsonNode costRow(JsonNode list, String sku) {
+        for (JsonNode n : list) if (sku.equals(n.get("itemSku").asText())) return n;
+        throw new AssertionError("no cost row for " + sku);
+    }
+
+    @Test
+    void costIsTheSumOfItsPartsAndAFinalNumberClearsThem() throws Exception {
+        String sku = "PARTS_" + System.nanoTime();
+        // 129 bought, 18% GST claimed (so none counted), 11 packing = 140
+        mvc.perform(put("/api/pnl/costs").header("Authorization", alice).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"itemSku\":\"" + sku + "\",\"purchasePrice\":129,\"purchaseGst\":0,\"packingCost\":11,\"costPrice\":1,\"saleGstRate\":18}"))
+                .andExpect(status().isOk());
+        JsonNode row = costRow(getJson("/api/pnl/costs", alice), sku);
+        assertEquals(140, row.get("costPrice").asDouble(), 0.001, "the parts decide the total, the sent total is ignored");
+        assertEquals(129, row.get("purchasePrice").asDouble(), 0.001);
+        assertEquals(11, row.get("packingCost").asDouble(), 0.001);
+
+        // GST that cannot be claimed is added to the cost
+        mvc.perform(put("/api/pnl/costs").header("Authorization", alice).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"itemSku\":\"" + sku + "\",\"purchasePrice\":100,\"purchaseGst\":18,\"packingCost\":4,\"saleGstRate\":18}"))
+                .andExpect(status().isOk());
+        assertEquals(122, firstCost(getJson("/api/pnl/costs", alice), sku), 0.001);
+
+        // a final number on its own clears the parts, so they never disagree with it
+        mvc.perform(put("/api/pnl/costs").header("Authorization", alice).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"itemSku\":\"" + sku + "\",\"costPrice\":90,\"saleGstRate\":18}")).andExpect(status().isOk());
+        row = costRow(getJson("/api/pnl/costs", alice), sku);
+        assertEquals(90, row.get("costPrice").asDouble(), 0.001);
+        assertTrue(row.get("purchasePrice").isNull() && row.get("packingCost").isNull());
+
+        // negative parts and a missing price are refused
+        int negative = mvc.perform(put("/api/pnl/costs").header("Authorization", alice).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"itemSku\":\"" + sku + "\",\"purchasePrice\":10,\"packingCost\":-1}")).andReturn().getResponse().getStatus();
+        int none = mvc.perform(put("/api/pnl/costs").header("Authorization", alice).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"itemSku\":\"" + sku + "\"}")).andReturn().getResponse().getStatus();
+        assertTrue(negative >= 400 && none >= 400, "bad cost input must be refused, got " + negative + " and " + none);
+    }
+
+    @Test
+    void costCsvAcceptsThePartsOrOneFinalNumber() throws Exception {
+        String a = "CSVA_" + System.nanoTime(), b = "CSVB_" + System.nanoTime();
+        String csv = "item_sku,item_name,purchase_price,purchase_gst,packing_cost,sale_gst_rate\n" + a + ",Book,129,,11,18\n";
+        MockMultipartFile f = new MockMultipartFile("file", "costs.csv", "text/csv", csv.getBytes());
+        mvc.perform(multipart("/api/pnl/costs/import").file(f).header("Authorization", alice)).andExpect(status().isOk());
+        String old = "item_sku,cost_price\n" + b + ",75\n";
+        mvc.perform(multipart("/api/pnl/costs/import").file(new MockMultipartFile("file", "old.csv", "text/csv", old.getBytes()))
+                .header("Authorization", alice)).andExpect(status().isOk());
+        JsonNode list = getJson("/api/pnl/costs", alice);
+        assertEquals(140, costRow(list, a).get("costPrice").asDouble(), 0.001);
+        assertEquals(11, costRow(list, a).get("packingCost").asDouble(), 0.001);
+        assertEquals(75, costRow(list, b).get("costPrice").asDouble(), 0.001);
+        assertTrue(costRow(list, b).get("purchasePrice").isNull());
+    }
+
     double firstCost(JsonNode list, String sku) {
         for (JsonNode n : list) if (sku.equals(n.get("itemSku").asText())) return n.get("costPrice").asDouble();
         throw new AssertionError("no cost row for " + sku);

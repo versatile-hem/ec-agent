@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getCosts, importCosts } from '../../api'
 import DataTable from '../../components/DataTable'
 import Drawer from '../../components/Drawer'
-import { PlusIcon, UploadIcon } from '../../components/Icons'
+import { DownloadIcon, PlusIcon, UploadIcon } from '../../components/Icons'
 import PageGate from '../../components/PageGate'
 import ProductForm from '../../components/ProductForm'
 import { useToast } from '../../components/toastContext'
@@ -63,9 +63,28 @@ export default function ProductsCosts() {
     }
   }
 
+  /** A CSV in the shape the import reads, with the products already in it, so a price can be changed in a spreadsheet. */
+  function downloadTemplate() {
+    const cell = (v) => (v == null ? '' : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v))
+    const head = ['item_sku', 'item_name', 'purchase_price', 'purchase_gst', 'packing_cost', 'sale_gst_rate', 'effective_from']
+    const lines = rows.length
+      ? rows.map((c) => [c.itemSku, c.itemName, c.purchasePrice ?? c.costPrice, c.purchaseGst ?? 0, c.packingCost ?? 0, c.saleGstRate, ''].map(cell).join(','))
+      : ['EK_EXAMPLE,Example product,129,0,11,18,']
+    const blob = new Blob(['\ufeff' + [head.join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'products-and-costs-template.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
   const cols = [
     { key: 'itemSku', label: 'Product', align: 'left', render: (c) => <span className="two-line"><a href={`#${productLink('/app/catalogue/products', c.itemSku)}`}>{c.itemSku}</a>{c.itemName && c.itemName !== c.itemSku && <small className="muted trunc">{c.itemName}</small>}</span> },
-    { key: 'costPrice', label: 'Cost / unit', info: 'What one unit costs you: buying price before GST plus packing.', render: (c) => money2(c.costPrice) },
+    { key: 'purchasePrice', label: 'Buying price', info: 'What you pay for one unit (one pack), before GST. Blank for products saved before the parts were kept: edit them to split the cost.', render: (c) => (c.purchasePrice == null ? <span className="muted">–</span> : money2(c.purchasePrice)), sortValue: (c) => c.purchasePrice, csv: (c) => c.purchasePrice ?? '' },
+    { key: 'purchaseGst', label: 'GST not claimed', info: 'Purchase GST you cannot claim back, per unit. Zero when you claim all of it, which is the usual case.', render: (c) => (c.purchaseGst == null ? <span className="muted">–</span> : money2(c.purchaseGst)), sortValue: (c) => c.purchaseGst, csv: (c) => c.purchaseGst ?? '' },
+    { key: 'packingCost', label: 'Packing', info: 'Packing material for one unit.', render: (c) => (c.packingCost == null ? <span className="muted">–</span> : money2(c.packingCost)), sortValue: (c) => c.packingCost, csv: (c) => c.packingCost ?? '' },
+    { key: 'costPrice', label: 'Cost per unit', info: 'Buying price + GST not claimed + packing. This is the cost that goes into your profit.', render: (c) => <b>{money2(c.costPrice)}</b> },
     { key: 'saleGstRate', label: 'Sale GST', info: 'The GST rate you charge customers on this product.', render: (c) => (c.saleGstRate == null ? '–' : `${Number(c.saleGstRate)}%`) },
     { key: 'effectiveFrom', label: 'Cost since', align: 'left', info: 'The date this cost starts to count. Older months keep the older cost.', render: (c) => String(c.effectiveFrom) },
     { key: 'unitsSold', label: `Sold in ${d.month}`, render: (c) => (c.unitsSold == null ? '–' : num(c.unitsSold)) },
@@ -96,7 +115,8 @@ export default function ProductsCosts() {
         actions={
           <>
             <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={onImport} />
-            <button disabled={busy} onClick={() => file.current?.click()} title="Columns: item_sku, item_name, cost_price, sale_gst_rate, effective_from"><UploadIcon /> Import CSV</button>
+            <button onClick={downloadTemplate} title="A CSV with your products and the columns the import reads"><DownloadIcon /> CSV template</button>
+            <button disabled={busy} onClick={() => file.current?.click()} title="Columns: item_sku, item_name, purchase_price, purchase_gst, packing_cost, sale_gst_rate, effective_from"><UploadIcon /> Import CSV</button>
             <button className="primary" onClick={() => setForm({})}><PlusIcon /> Add product</button>
           </>
         }
@@ -118,7 +138,7 @@ export default function ProductsCosts() {
           />
         )}
         <p className="muted small">
-          {rows.length} products. A cost is the buying price before GST (you claim that GST back) plus packing.
+          {rows.length} products. The cost per unit is the buying price before GST (the GST you claim back is not a cost) plus packing. For a book bought at ₹129 with ₹11 of packing, the cost is ₹140.
         </p>
       </Section>
 

@@ -13,12 +13,14 @@ export default function ProductForm({ product, onClose, onSaved }) {
   const ref = useRef(null)
   const [sku, setSku] = useState(product?.itemSku || '')
   const [name, setName] = useState(product?.itemName && product.itemName !== product.itemSku ? product.itemName : '')
-  // The table keeps only the final cost, so an edit starts from it as the price with no packing.
+  // A saved product keeps its parts (buying price, GST not claimed, packing). Older rows only have the final cost.
+  const hasParts = editing && product.purchasePrice != null
   const [pieces, setPieces] = useState('1')
-  const [price, setPrice] = useState(editing ? String(product.costPrice ?? '') : '')
-  const [packing, setPacking] = useState(editing ? '0' : '')
+  const [price, setPrice] = useState(!editing ? '' : hasParts ? String(product.purchasePrice) : String(product.costPrice ?? ''))
+  const [packing, setPacking] = useState(!editing ? '' : hasParts ? String(product.packingCost ?? 0) : '0')
   const [buyGst, setBuyGst] = useState('18')
-  const [claim, setClaim] = useState(true)
+  const [gstTouched, setGstTouched] = useState(false)
+  const [claim, setClaim] = useState(!hasParts || !(Number(product.purchaseGst) > 0))
   const [saleGst, setSaleGst] = useState(product?.saleGstRate != null ? String(Number(product.saleGstRate)) : '18')
   const [from, setFrom] = useState('')
   const [busy, setBusy] = useState(false)
@@ -33,7 +35,8 @@ export default function ProductForm({ product, onClose, onSaved }) {
   const piecesN = n(pieces), priceN = n(price), packN = packing === '' ? 0 : n(packing)
   const buyN = n(buyGst), saleN = n(saleGst)
   const base = piecesN * priceN
-  const gstCost = claim ? 0 : base * (buyN / 100)
+  // an edit that kept a GST amount shows that amount again, whatever rate it was
+  const gstCost = claim ? 0 : hasParts && Number(product.purchaseGst) > 0 && !gstTouched ? Number(product.purchaseGst) : base * (buyN / 100)
   const cost = r2(base + gstCost + packN)
   const valid =
     sku.trim() !== '' && piecesN > 0 && priceN >= 0 && packN >= 0 && Number.isFinite(saleN) && saleN >= 0 && (claim || (buyN >= 0 && Number.isFinite(buyN))) && Number.isFinite(cost)
@@ -42,7 +45,11 @@ export default function ProductForm({ product, onClose, onSaved }) {
     setBusy(true)
     setError('')
     try {
-      await setCost({ itemSku: sku.trim(), itemName: name.trim() || sku.trim(), costPrice: cost, saleGstRate: saleN, effectiveFrom: from })
+      await setCost({
+        itemSku: sku.trim(), itemName: name.trim() || sku.trim(),
+        purchasePrice: r2(base), purchaseGst: r2(gstCost), packingCost: r2(packN),
+        saleGstRate: saleN, effectiveFrom: from,
+      })
       onSaved(sku.trim())
       onClose()
     } catch (e) {
@@ -57,7 +64,7 @@ export default function ProductForm({ product, onClose, onSaved }) {
         <header className="dialog-head">
           <div>
             <h2 id="pf-title">{editing ? `Edit ${product.itemSku}` : 'Add a product'}</h2>
-            <p className="muted small">Enter what you pay. Tamqor works out the cost per unit that goes into your profit.</p>
+            <p className="muted small">Enter what you pay for one pack and what you spend packing it. Tamqor adds them up into the cost that goes into your profit.</p>
           </div>
           <button type="button" className="ghost" onClick={onClose} aria-label="Close">✕</button>
         </header>
@@ -97,7 +104,7 @@ export default function ProductForm({ product, onClose, onSaved }) {
           {!claim && (
             <label className="inline">
               Purchase GST (%)
-              <input type="number" min="0" step="0.5" value={buyGst} onChange={(e) => setBuyGst(e.target.value)} className="qty" />
+              <input type="number" min="0" step="0.5" value={buyGst} onChange={(e) => { setBuyGst(e.target.value); setGstTouched(true) }} className="qty" />
             </label>
           )}
         </div>
@@ -110,20 +117,21 @@ export default function ProductForm({ product, onClose, onSaved }) {
 
         <div className="cost-sum" aria-live="polite">
           <div>
-            <span className="muted small">Cost per unit</span>
+            <span className="muted small">Cost of one unit in your profit</span>
             <b>{Number.isFinite(cost) ? money2(cost) : '–'}</b>
           </div>
           <div className="muted small">
-            {Number.isFinite(base) ? `${piecesN} × ${money2(priceN)} = ${money2(base)}` : 'Fill in the price'}
-            {!claim && Number.isFinite(gstCost) && gstCost > 0 ? ` + GST ${money2(gstCost)}` : ''}
+            {Number.isFinite(base) ? `Buying price ${money2(base)}` : 'Fill in the buying price'}
+            {!claim && Number.isFinite(gstCost) && gstCost > 0 ? ` + GST you cannot claim ${money2(gstCost)}` : ''}
             {packN > 0 ? ` + packing ${money2(packN)}` : ''}
-            {claim ? ' · purchase GST claimed back, so it is not a cost' : ''}
+            {Number.isFinite(cost) ? ` = ${money2(cost)}` : ''}
+            {claim ? '. The GST you pay when buying is claimed back, so it is not counted as a cost.' : ''}
           </div>
         </div>
 
-        {editing && (
+        {editing && !hasParts && (
           <p className="muted small">
-            Tamqor stores only the final cost, so the price above starts as today’s {money2(product.costPrice)} with no packing. Enter the breakdown again to change it.
+            This product was saved before Tamqor kept the parts, only its cost of {money2(product.costPrice)}. The buying price above starts at that figure with no packing. Split it into buying price and packing, then save.
           </p>
         )}
         {error && <div className="alert error">{error}</div>}

@@ -158,42 +158,89 @@ public class PnlMasterDataService {
         return costRepo.findByAccountIdOrderByItemSkuAscEffectiveFromDesc(currentAccount.id());
     }
 
+    /** Saves a cost given as one final number. Any stored breakdown no longer matches it, so the breakdown is cleared. */
     @Transactional
     public ItemCost setCost(String itemSku, String itemName, BigDecimal costPrice, BigDecimal saleGstRate,
             LocalDate effectiveFrom) {
+        return setCost(itemSku, itemName, costPrice, null, null, null, saleGstRate, effectiveFrom);
+    }
+
+    /**
+     * Saves a cost. With purchasePrice given, the cost per unit is worked out here as
+     * purchasePrice + purchaseGst (what you cannot claim, default 0) + packingCost, and costPrice is ignored,
+     * so the parts and the total can never disagree. Without it, costPrice is required and the breakdown is cleared.
+     */
+    @Transactional
+    public ItemCost setCost(String itemSku, String itemName, BigDecimal costPrice, BigDecimal purchasePrice,
+            BigDecimal purchaseGst, BigDecimal packingCost, BigDecimal saleGstRate, LocalDate effectiveFrom) {
         if (itemSku == null || itemSku.isBlank()) throw new IllegalArgumentException("item_sku is required");
-        if (costPrice == null || costPrice.signum() < 0) throw new IllegalArgumentException("cost_price must be 0 or more for " + itemSku);
+        for (BigDecimal part : new BigDecimal[] { purchasePrice, purchaseGst, packingCost }) {
+            if (part != null && part.signum() < 0) throw new IllegalArgumentException("Prices and packing must be 0 or more for " + itemSku);
+        }
+        BigDecimal total;
+        if (purchasePrice != null) {
+            BigDecimal gst = purchaseGst == null ? BigDecimal.ZERO : purchaseGst;
+            BigDecimal pack = packingCost == null ? BigDecimal.ZERO : packingCost;
+            total = purchasePrice.add(gst).add(pack).setScale(2, java.math.RoundingMode.HALF_UP);
+        } else {
+            if (costPrice == null || costPrice.signum() < 0) throw new IllegalArgumentException("cost_price must be 0 or more for " + itemSku);
+            total = costPrice;
+        }
         LocalDate from = effectiveFrom == null ? ALWAYS : effectiveFrom;
         Long accountId = currentAccount.id();
         ItemCost c = costRepo.findByAccountIdAndItemSkuAndEffectiveFrom(accountId, itemSku.trim(), from).orElseGet(ItemCost::new);
         c.setAccountId(accountId);
         c.setItemSku(itemSku.trim());
         if (itemName != null && !itemName.isBlank()) c.setItemName(itemName.trim());
-        c.setCostPrice(costPrice);
+        c.setCostPrice(total);
+        if (purchasePrice != null) {
+            c.setPurchasePrice(purchasePrice.setScale(2, java.math.RoundingMode.HALF_UP));
+            c.setPurchaseGst((purchaseGst == null ? BigDecimal.ZERO : purchaseGst).setScale(2, java.math.RoundingMode.HALF_UP));
+            c.setPackingCost((packingCost == null ? BigDecimal.ZERO : packingCost).setScale(2, java.math.RoundingMode.HALF_UP));
+        } else {
+            c.setPurchasePrice(null);
+            c.setPurchaseGst(null);
+            c.setPackingCost(null);
+        }
         c.setSaleGstRate(saleGstRate);
         c.setEffectiveFrom(from);
         return costRepo.save(c);
     }
 
-    /** CSV columns: item_sku, item_name (optional), cost_price, sale_gst_rate, effective_from (yyyy-MM-dd, optional). */
+    /**
+     * CSV columns: item_sku, item_name (optional), then either cost_price (one final number) or purchase_price
+     * with optional purchase_gst and packing_cost (the cost is their sum), sale_gst_rate, effective_from (yyyy-MM-dd, optional).
+     */
     @Transactional
     public Map<String, Object> importCosts(InputStream csv) throws IOException {
         List<List<String>> rows = SimpleCsv.read(csv);
         if (rows.isEmpty()) throw new IllegalArgumentException("Empty file");
         Map<String, Integer> h = header(rows.get(0));
-        int cSku = need(h, "item_sku"), cCost = need(h, "cost_price");
+        int cSku = need(h, "item_sku");
+        Integer cCost = h.get("cost_price"), cBuy = h.get("purchase_price"), cBuyGst = h.get("purchase_gst"), cPack = h.get("packing_cost");
+        if (cCost == null && cBuy == null) throw new IllegalArgumentException("The file needs a purchase_price column (or cost_price)");
         Integer cName = h.get("item_name"), cGst = h.get("sale_gst_rate"), cFrom = h.get("effective_from");
         int saved = 0, skipped = 0;
         for (int i = 1; i < rows.size(); i++) {
             List<String> r = rows.get(i);
-            if (get(r, cSku).isBlank() || get(r, cCost).isBlank()) {
+            String buy = cBuy == null ? "" : get(r, cBuy);
+            String total = cCost == null ? "" : get(r, cCost);
+            if (get(r, cSku).isBlank() || (buy.isBlank() && total.isBlank())) {
                 skipped++;
                 continue;
             }
             String from = cFrom == null ? "" : get(r, cFrom);
-            setCost(get(r, cSku), cName == null ? null : get(r, cName), Num.dec(get(r, cCost)),
-                    cGst == null || get(r, cGst).isBlank() ? null : Num.dec(get(r, cGst)),
-                    from.isBlank() ? null : LocalDate.parse(from));
+            BigDecimal gstRate = cGst == null || get(r, cGst).isBlank() ? null : Num.dec(get(r, cGst));
+            String name = cName == null ? null : get(r, cName);
+            LocalDate date = from.isBlank() ? null : LocalDate.parse(from);
+            if (!buy.isBlank()) {
+                String gst = cBuyGst == null ? "" : get(r, cBuyGst);
+                String pack = cPack == null ? "" : get(r, cPack);
+                setCost(get(r, cSku), name, null, Num.dec(buy), gst.isBlank() ? null : Num.dec(gst),
+                        pack.isBlank() ? null : Num.dec(pack), gstRate, date);
+            } else {
+                setCost(get(r, cSku), name, Num.dec(total), gstRate, date);
+            }
             saved++;
         }
         return Map.of("costsSaved", saved, "rowsSkipped", skipped);
