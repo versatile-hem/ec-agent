@@ -197,3 +197,17 @@ tr.total-row td { font-weight: 700; background: var(--surface-2); }
 .map-cell button { padding: 3px var(--sp-3); font-size: var(--fs-12); }
 button.danger { background: var(--neg-bg); color: var(--neg); border-color: var(--neg); }
 button.danger:hover:not(:disabled) { background: var(--neg); color: var(--bg); border-color: var(--neg); }
+
+/* ---------- phase 2 pages ---------- */
+.three-col { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: var(--sp-4); }
+.locked-card { text-align: center; padding: var(--sp-8) var(--sp-5); }
+.locked-card h2 { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.expense-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--sp-3); padding: var(--sp-2) 0; }
+.expense-form label { display: flex; flex-direction: column; gap: var(--sp-1); font-size: var(--fs-12); color: var(--text-muted); }
+.expense-form label.grow { flex: 1 1 200px; }
+.expense-actions { display: flex; gap: var(--sp-2); justify-content: flex-end; margin-left: auto; }
+.row-actions { display: inline-flex; gap: var(--sp-2); justify-content: flex-end; }
+td.row-actions { display: table-cell; text-align: right; white-space: nowrap; }
+.row-actions button { padding: 3px var(--sp-3); font-size: var(--fs-12); }
+.chip.neg { background: var(--neg-bg); color: var(--neg); }
+.two-col > .pg-section { margin-top: 0; }
