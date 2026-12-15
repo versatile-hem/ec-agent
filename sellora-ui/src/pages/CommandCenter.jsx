@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { HBars, TrendChart } from '../charts/charts'
+import { HBars, LineChart } from '../charts/charts'
 import { IncompleteBanner } from '../components/Banners'
 import { Channel } from '../components/Badges'
 import PageGate from '../components/PageGate'
@@ -10,7 +10,7 @@ import { moneyCompact, monthShort, num, pct, money2 } from '../format'
 import { itemLink, productLink } from '../lib/links'
 import {
   adsAboveContribution, adsPctOfSales, change, customerReturnRate, feesPct, needsActionItems, netMargin, netRevenue, productsMissingCost,
-  returnRate, rtoRate, statusFor, taxCreditsTotal, topBottom, topSkuShare, trendPoints, worstStatus,
+  returnRate, rtoRate, scopeReport, statusFor, taxCreditsTotal, topBottom, topSkuShare, trendPoints, worstStatus,
 } from '../lib/metrics'
 import { link } from '../site/route'
 import { useMonths, useReports } from '../state/reports'
@@ -36,6 +36,12 @@ const Metric = ({ label, value, to, sub }) => (
   </a>
 )
 
+const TREND_SERIES = [
+  { key: 'sales', label: 'Sales', color: 'var(--chart-1)' },
+  { key: 'profit', label: 'Profit', color: 'var(--pos)' },
+  { key: 'ads', label: 'Ad spend', color: 'var(--chart-2)', dashed: true },
+]
+
 export default function CommandCenter() {
   const d = usePageData()
   const th = useMemo(() => loadThresholds(), [])
@@ -44,6 +50,11 @@ export default function CommandCenter() {
   // the last 6 months that have uploaded reports, up to the one selected
   const trendMonths = useMemo(() => months.filter((m) => m <= d.month).slice(0, 6).reverse(), [months, d.month])
   const trend = useReports(trendMonths)
+  // the chart follows the channel picked at the top
+  const scopedTrend = useMemo(
+    () => Object.fromEntries(Object.entries(trend.reports).map(([m, rep]) => [m, scopeReport(rep, d.channel)])),
+    [trend.reports, d.channel],
+  )
 
   const r = d.report
   const s = r?.summary
@@ -133,8 +144,14 @@ export default function CommandCenter() {
               {view.items.length > 5 && <p className="muted small">{view.items.length - 5} more in the bell at the top right.</p>}
             </Section>
 
-            <Section title="Profit trend" info="Net profit for the last months that have uploaded reports.">
-              <TrendChart name="Net profit" points={trendPoints(trend.reports, trendMonths).map((p) => ({ label: monthShort(p.month), value: p.profit }))} />
+            <Section title="Sales, profit and ads" info="Month by month, for the last months that have uploaded reports. Sales is what customers paid, GST included. Hover a month for the exact figures, and click a name to hide or show its line.">
+              <div className="card">
+                <LineChart
+                  name="Sales, profit and ad spend"
+                  series={TREND_SERIES}
+                  points={trendPoints(scopedTrend, trendMonths).map((p) => ({ label: monthShort(p.month), values: { sales: p.sales, profit: p.profit, ads: p.ads } }))}
+                />
+              </div>
             </Section>
           </div>
 

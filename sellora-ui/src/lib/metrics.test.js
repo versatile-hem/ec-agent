@@ -193,11 +193,13 @@ describe('P&L lines and trend', () => {
     const reports = {
       '2026-09': { uploads: [], summary: { dispatchedUnits: 0, salesAmount: 0, outputGst: 0, profit: 0 } },
       '2026-10': { uploads: [{}], summary: { salesAmount: 1180, outputGst: 180, profit: 100 } },
-      '2026-11': { uploads: [{}], summary: { salesAmount: 2360, outputGst: 360, profit: 400 } },
+      '2026-11': { uploads: [{}], summary: { salesAmount: 2360, outputGst: 360, ads: 150, profit: 400 } },
     }
     const pts = trendPoints(reports, ['2026-09', '2026-10', '2026-11'])
     expect(pts.map((p) => p.month)).toEqual(['2026-10', '2026-11'])
     expect(pts[1].margin).toBeCloseTo(20, 5)
+    expect(pts[1].sales).toBe(2360)
+    expect(pts[1].ads).toBe(150)
   })
 })
 

@@ -248,13 +248,13 @@ export function pnlLines(summary, listings) {
   ]
 }
 
-/** Points for the profit trend, oldest first. reports is { 'YYYY-MM': report }; only months with data are used. */
+/** Points for the trend chart, oldest first (sales, ads, profit, net revenue and margin of each month). reports is { 'YYYY-MM': report }; only months with data are used. */
 export function trendPoints(reports, months) {
   return months
     .filter((m) => hasData(reports[m]))
     .map((m) => {
       const s = reports[m].summary
-      return { month: m, profit: n(s.profit), revenue: netRevenue(s), margin: netMargin(s) }
+      return { month: m, profit: n(s.profit), revenue: netRevenue(s), margin: netMargin(s), sales: n(s.salesAmount), ads: n(s.ads) }
     })
 }
 

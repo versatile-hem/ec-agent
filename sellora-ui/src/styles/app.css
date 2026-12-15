@@ -211,3 +211,18 @@ td.row-actions { display: table-cell; text-align: right; white-space: nowrap; }
 .row-actions button { padding: 3px var(--sp-3); font-size: var(--fs-12); }
 .chip.neg { background: var(--neg-bg); color: var(--neg); }
 .two-col > .pg-section { margin-top: 0; }
+
+/* ---------- multi-line trend chart ---------- */
+.line-chart .chart-wrap { position: relative; }
+.chart-legend { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.legend-chip { display: inline-flex; align-items: center; gap: var(--sp-2); padding: 3px var(--sp-3); font-size: var(--fs-12); border-radius: var(--radius-pill); }
+.legend-chip[aria-pressed='false'] { opacity: 0.45; text-decoration: line-through; }
+.line-chart svg.chart { display: block; touch-action: pan-y; }
+.line-chart svg.chart:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--radius-control); }
+.chart-tip { position: absolute; top: 6px; transform: translateX(-50%); min-width: 170px; pointer-events: none; z-index: 2;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-card);
+  padding: var(--sp-2) var(--sp-3); font-size: var(--fs-12); }
+.chart-tip b { display: block; margin-bottom: var(--sp-1); }
+.chart-tip div { display: flex; align-items: center; gap: var(--sp-2); }
+.chart-tip i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.chart-tip span { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
