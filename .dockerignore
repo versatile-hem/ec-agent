@@ -1,0 +1,8 @@
+.git
+target
+**/node_modules
+**/dist
+deploy/.env
+*.log
+.DS_Store
+pom-verify.xml

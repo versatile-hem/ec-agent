@@ -2,3 +2,6 @@
 target/
 node_modules/
 
+
+# Tamqor deployment secrets (never commit; deploy/.env.example is the template)
+deploy/.env

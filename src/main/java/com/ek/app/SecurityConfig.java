@@ -73,24 +73,32 @@ public class SecurityConfig {
     /**
      * The built-in staff logins first, then sellers who signed in with Google (they have an account row and
      * no password, so password login can never work for them).
+     *
+     * The admin login comes from staff.admin.username / staff.admin.password (defaults suit a developer's laptop).
+     * The two older staff logins (gm, arif) exist only while staff.legacy-users is true; the cloud profile turns them off.
      */
     @Bean
-    public UserDetailsService users(com.ek.app.account.AccountRepository accounts) {
-        InMemoryUserDetailsManager staff = new InMemoryUserDetailsManager(
-                org.springframework.security.core.userdetails.User.withUsername("admin@nexo.com")
-                        .password("{noop}admin123")
-                        .roles("ADMIN")
-                        .build(),
-                org.springframework.security.core.userdetails.User.withUsername("gm")
-                        .password("{noop}Earendel@54321")
-                        .roles("OPERATION_MANAGER")
-                        .build(),
-                org.springframework.security.core.userdetails.User.withUsername("arif@earendelkids.com")
-                        .password("{noop}admin123")
-                        .roles("OPERATION_MANAGER", "FIELD_SALES_EXECUTIVE")
-                        .build()
-
-        );
+    public UserDetailsService users(
+            com.ek.app.account.AccountRepository accounts,
+            @org.springframework.beans.factory.annotation.Value("${staff.admin.username:admin@nexo.com}") String adminUser,
+            @org.springframework.beans.factory.annotation.Value("${staff.admin.password:admin123}") String adminPassword,
+            @org.springframework.beans.factory.annotation.Value("${staff.legacy-users:true}") boolean legacyUsers) {
+        java.util.List<org.springframework.security.core.userdetails.UserDetails> staffUsers = new java.util.ArrayList<>();
+        staffUsers.add(org.springframework.security.core.userdetails.User.withUsername(adminUser.trim().toLowerCase(java.util.Locale.ROOT))
+                .password("{noop}" + adminPassword)
+                .roles("ADMIN")
+                .build());
+        if (legacyUsers) {
+            staffUsers.add(org.springframework.security.core.userdetails.User.withUsername("gm")
+                    .password("{noop}Earendel@54321")
+                    .roles("OPERATION_MANAGER")
+                    .build());
+            staffUsers.add(org.springframework.security.core.userdetails.User.withUsername("arif@earendelkids.com")
+                    .password("{noop}admin123")
+                    .roles("OPERATION_MANAGER", "FIELD_SALES_EXECUTIVE")
+                    .build());
+        }
+        InMemoryUserDetailsManager staff = new InMemoryUserDetailsManager(staffUsers);
         return username -> {
             try {
                 return staff.loadUserByUsername(username);
