@@ -289,4 +289,52 @@ class ShipmentFulfillmentServiceTest {
         order.verify(client).markReadyToDispatch("SH2", "LOC1");
         verify(printer, times(1)).printPdfs(anyList());
     }
+
+    @Test
+    void labelThatFailedInOneRunIsPickedUpAgainInTheNextRun() {
+        packed(shipment("SH1", false, "sku-a"));
+        when(client.downloadLabel("SH1"))
+                .thenThrow(new FlipkartApiException("boom", 500))
+                .thenReturn(PDF);
+
+        var first = service.runOnce();
+        var second = service.runOnce();
+
+        assertEquals(1, first.failed());
+        assertEquals(0, first.dispatched());
+        assertEquals(1, second.dispatched());
+        verify(client, times(1)).markReadyToDispatch("SH1", "LOC1");
+    }
+
+    @Test
+    void shipmentThatKeepsFailingDoesNotUseUpTheBudgetOrBlockNewOrders() {
+        ShipmentFulfillmentService capped = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true);
+        packed(shipment("STUCK", false, "sku-a"));
+        approved(shipment("SH1", false, "sku-a"));
+        when(client.downloadLabel("STUCK")).thenThrow(new FlipkartApiException("boom", 500));
+
+        var summary = capped.runOnce();
+
+        assertEquals(1, summary.packed());
+        assertEquals(1, summary.dispatched());
+        verify(client).markReadyToDispatch("SH1", "LOC1");
+    }
+
+    @Test
+    void shipmentThatFailedBeforeIsTriedAfterHealthyOnes() {
+        ShipmentFulfillmentService capped = new ShipmentFulfillmentService(client, listings, printer, notifications, 1, true);
+        approved(shipment("BAD", false, "sku-bad"), shipment("SH1", false, "sku-a"));
+        when(listings.getListingDetails(List.of("sku-bad")))
+                .thenReturn(new ListingDetailsResponse(Map.of(), List.of(), List.of()));
+
+        capped.runOnce(); // BAD fails (no tax rate) and SH1 is packed in the same run
+        verify(client, times(1)).pack(any());
+
+        // second run: BAD is now behind SH1 in the queue
+        org.mockito.Mockito.clearInvocations(client);
+        approved(shipment("BAD", false, "sku-bad"), shipment("SH1", false, "sku-a"));
+        capped.runOnce();
+        InOrder order = inOrder(client);
+        order.verify(client).pack(argThat(r -> r.shipmentId().equals("SH1")));
+    }
 }
