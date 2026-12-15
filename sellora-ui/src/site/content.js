@@ -25,23 +25,26 @@ export const STEPS = [
 
 export const PLANS = [
   {
-    id: 'starter', name: 'Starter', price: 'Free', per: '', blurb: 'For sellers getting started on one channel.',
-    items: ['1 marketplace', 'Monthly P&L report', 'Up to 25 products', 'Excel download'],
-    cta: 'Start free',
+    id: 'trial', name: 'Free trial', price: 'Free', per: 'for 15 days', blurb: 'Try everything with last month’s reports. No card needed.',
+    items: ['Everything in Pro', 'No card needed', 'Your data stays, even after the trial'],
+    cta: 'Start free trial', to: '/register',
   },
   {
-    id: 'growth', name: 'Growth', price: '₹999', per: '/ month', blurb: 'For sellers on several channels.', featured: true,
-    items: ['Flipkart and Meesho', 'Unlimited products and listings', 'Order and label automation', 'Monthly GST report mail', 'Email support'],
-    cta: 'Choose Growth',
+    id: 'pro', name: 'Pro', price: '₹1,999', per: '/ month + GST', blurb: 'For sellers on Flipkart and Meesho.', featured: true,
+    items: ['Profit by listing and by product', 'Ads check: where ads cost more than they earn', 'Costs, GST and expenses worked into every figure', 'Month and financial-year trends', 'Excel download of every report'],
+    cta: 'Start 15-day free trial', to: '/register',
   },
   {
-    id: 'scale', name: 'Scale', price: 'Talk to us', per: '', blurb: 'For teams and larger catalogues.',
-    items: ['Everything in Growth', 'More channels as they launch', 'Multiple users', 'Priority support'],
-    cta: 'Contact us',
+    id: 'enterprise', name: 'Enterprise', price: 'Let’s talk', per: '', blurb: 'For larger catalogues and teams.',
+    items: ['Everything in Pro', 'Help setting up your catalogue and costs', 'Priority support', 'Other needs, such as more channels or team access, as we agree'],
+    cta: 'Talk to us', to: '/register', note: 'Create an account, then choose Talk to us on the Plan & billing page.',
   },
 ]
 
 export const FAQ = [
+  { q: 'What happens after the 15 day trial?', a: 'Nothing is deleted. Your account becomes read-only: you can still view everything and download your reports, but uploading and changing things pauses until you choose a plan.' },
+  { q: 'Do I need a card for the trial?', a: 'No. The trial starts when you first sign in with Google and needs no payment details.' },
+  { q: 'How do I pay for Pro?', a: 'Pro is ₹1,999 a month plus 18% GST. Online payment is being set up. Until then, ask for Pro on the Plan & billing page and we will call you, take the payment by UPI or bank transfer and switch it on the same day.' },
   { q: 'Which marketplaces does Tamqor support?', a: 'Flipkart and Meesho today. Amazon is planned.' },
   { q: 'Where does my data come from?', a: 'From the reports you upload, such as the Flipkart P&L, the Flipkart ads report and the Meesho catalog summary. Tamqor does not need your marketplace password.' },
   { q: 'Can I claim the GST I pay on purchases?', a: 'That depends on your GST registration and your invoices, so please ask your accountant. Tamqor lets you enter your cost before GST, so the profit reflects the input credit you claim.' },

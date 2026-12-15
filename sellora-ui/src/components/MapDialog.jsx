@@ -1,17 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { getCosts, setMapping } from '../api'
 import { money2, num } from '../format'
+import { latestPerItem } from '../lib/products'
 import { Channel } from './Badges'
-
-/** One row per product: the cost row with the latest effective date. */
-function latestPerItem(costs) {
-  const byItem = new Map()
-  for (const c of costs) {
-    const cur = byItem.get(c.itemSku)
-    if (!cur || String(c.effectiveFrom) > String(cur.effectiveFrom)) byItem.set(c.itemSku, c)
-  }
-  return [...byItem.values()].sort((a, b) => a.itemSku.localeCompare(b.itemSku))
-}
 
 /**
  * Map one marketplace listing to an existing product.

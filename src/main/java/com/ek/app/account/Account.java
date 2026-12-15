@@ -59,4 +59,16 @@ public class Account {
 
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
+
+    /** TRIAL, PRO, ENTERPRISE or STAFF. Null only on rows from before plans existed; the start-up migration fills it. */
+    @Column(length = 20)
+    private String plan;
+
+    /** Last moment of the free trial. */
+    @Column(name = "trial_ends_at")
+    private Instant trialEndsAt;
+
+    /** Last moment the paid plan is covered. Null on ENTERPRISE means an open-ended contract. */
+    @Column(name = "paid_until")
+    private Instant paidUntil;
 }

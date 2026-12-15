@@ -72,6 +72,32 @@ public class PnlController {
         return Map.of("rowsUpdated", reportService.refreshGst(month));
     }
 
+    /** Months that have uploaded reports, newest first: ["2026-11","2026-10"]. */
+    @GetMapping("/months")
+    public List<String> months() {
+        return masterData.months();
+    }
+
+    /**
+     * Monthly totals for a range, oldest first, only for months that have uploaded reports (a month without
+     * one is simply absent, never a row of zeros). from and to look like 2026-04. At most 24 months at a time.
+     */
+    @GetMapping("/trend")
+    public List<PnlReportService.TrendRow> trend(@RequestParam String from, @RequestParam String to) {
+        java.time.YearMonth a = java.time.YearMonth.parse(from.trim());
+        java.time.YearMonth b = java.time.YearMonth.parse(to.trim());
+        if (b.isBefore(a)) throw new IllegalArgumentException("to must not be before from");
+        if (java.time.temporal.ChronoUnit.MONTHS.between(a, b) > 23) throw new IllegalArgumentException("Ask for at most 24 months at a time");
+        List<String> months = masterData.months().stream()
+                .filter(m -> {
+                    java.time.YearMonth y = java.time.YearMonth.parse(m);
+                    return !y.isBefore(a) && !y.isAfter(b);
+                })
+                .sorted()
+                .toList();
+        return reportService.trend(months);
+    }
+
     @GetMapping("/report")
     public PnlReportService.Report report(@RequestParam String month) {
         return reportService.build(month);
@@ -124,8 +150,12 @@ public class PnlController {
 
     // ------------------------------------------------------------------ cost prices
 
-    public record CostRequest(String itemSku, String itemName, BigDecimal costPrice, BigDecimal saleGstRate,
-            String effectiveFrom) {
+    /**
+     * Send either costPrice (one final number), or purchasePrice with optional purchaseGst and packingCost.
+     * With purchasePrice the server adds the parts up and ignores costPrice.
+     */
+    public record CostRequest(String itemSku, String itemName, BigDecimal costPrice, BigDecimal purchasePrice,
+            BigDecimal purchaseGst, BigDecimal packingCost, BigDecimal saleGstRate, String effectiveFrom) {
     }
 
     @GetMapping("/costs")
@@ -144,12 +174,13 @@ public class PnlController {
                 throw new IllegalArgumentException("effectiveFrom must look like 2026-11-01");
             }
         }
-        ItemCost saved = masterData.setCost(req.itemSku(), req.itemName(), req.costPrice(), req.saleGstRate(), from);
+        ItemCost saved = masterData.setCost(req.itemSku(), req.itemName(), req.costPrice(), req.purchasePrice(), req.purchaseGst(),
+                req.packingCost(), req.saleGstRate(), from);
         reportService.refreshGst(null);
         return saved;
     }
 
-    /** CSV: item_sku,item_name,cost_price,sale_gst_rate,effective_from */
+    /** CSV: item_sku,item_name,purchase_price,purchase_gst,packing_cost,sale_gst_rate,effective_from (or cost_price instead of the first three money columns) */
     @PostMapping(value = "/costs/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> importCosts(@RequestPart("file") MultipartFile file) throws IOException {
         Map<String, Object> result = masterData.importCosts(file.getInputStream());
@@ -172,6 +203,12 @@ public class PnlController {
     public PnlExpense addExpense(@RequestBody ExpenseRequest req) {
         if (req.month() == null) throw new IllegalArgumentException("month is required");
         return masterData.addExpense(req.month(), req.kind(), req.category(), req.amount(), req.note());
+    }
+
+    /** Body like POST /expenses (the month cannot be changed). */
+    @PutMapping("/expenses/{id}")
+    public PnlExpense updateExpense(@PathVariable Long id, @RequestBody ExpenseRequest req) {
+        return masterData.updateExpense(id, req.kind(), req.category(), req.amount(), req.note());
     }
 
     @DeleteMapping("/expenses/{id}")
