@@ -1,5 +1,7 @@
 package com.ek.app.account;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
@@ -36,6 +38,8 @@ public class AccountDataMigration implements ApplicationRunner {
         dropOldConstraint("pnl_item_cost", "uq_pnl_item_cost");
         dropOldConstraint("pnl_upload", "uq_pnl_upload");
 
+        backfillPlans();
+
         Long owner = null;
         for (String t : TABLES) {
             try {
@@ -47,6 +51,22 @@ public class AccountDataMigration implements ApplicationRunner {
             } catch (RuntimeException e) {
                 log.warn("Could not assign owners in {}: {}", t, e.getMessage());
             }
+        }
+    }
+
+    /**
+     * Accounts from before plans existed: staff go on STAFF, sellers get a fresh 15 day trial from today, so nobody who is
+     * already using Tamqor is locked out the moment this ships. Rows that already have a plan are never touched.
+     */
+    private void backfillPlans() {
+        try {
+            int staff = jdbc.update("update accounts set plan = ? where plan is null and role = ?", SubscriptionService.STAFF, Account.ROLE_ADMIN);
+            Instant end = Instant.now().plus(SubscriptionService.TRIAL_DAYS, ChronoUnit.DAYS);
+            int sellers = jdbc.update("update accounts set plan = ?, trial_ends_at = ? where plan is null",
+                    SubscriptionService.TRIAL, java.sql.Timestamp.from(end));
+            if (staff + sellers > 0) log.info("Gave {} staff and {} seller account(s) a plan (sellers: trial until {})", staff, sellers, end);
+        } catch (RuntimeException e) {
+            log.warn("Could not fill in plans: {}", e.getMessage());
         }
     }
 

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Avatar } from '../components/profile/ProfilePage'
-import { BellIcon, MenuIcon, MoonIcon, SearchIcon, SparkIcon, SunIcon, LogoutIcon, UserIcon } from '../components/Icons'
+import { BellIcon, MenuIcon, MoonIcon, RupeeIcon, SearchIcon, SparkIcon, SunIcon, LogoutIcon, UserIcon } from '../components/Icons'
 import MonthPicker from '../components/MonthPicker'
 import { itemLink } from '../lib/links'
 import { go, link, setQuery } from '../site/route'
@@ -120,6 +120,7 @@ function UserMenu({ profile, theme, onTheme, onLogout }) {
         <div className="popover user-pop" role="menu">
           <p className="pop-title">{profile?.name || profile?.email || 'Account'}</p>
           <a className="pop-row" role="menuitem" href={`#${link('/app/profile')}`} onClick={close}><span><UserIcon /> My profile</span></a>
+          <a className="pop-row" role="menuitem" href={`#${link('/app/billing')}`} onClick={close}><span><RupeeIcon /> Plan &amp; billing</span></a>
           <button className="pop-row" role="menuitem" onClick={() => { onTheme(); close() }}>
             <span>{theme === 'dark' ? <SunIcon /> : <MoonIcon />} {theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
           </button>
@@ -131,7 +132,7 @@ function UserMenu({ profile, theme, onTheme, onLogout }) {
 }
 
 /** Title on the left. On the right: search, month and compare, channel, alerts, Ask and the account menu. */
-export default function Topbar({ title, subtitle, profile, theme, onTheme, onLogout, onMenu, onAsk, alertsOpen, onAlerts }) {
+export default function Topbar({ title, subtitle, profile, theme, onTheme, onLogout, onMenu, onAsk, alertsOpen, onAlerts, showFilters = true }) {
   const sel = useSelection()
   const { alerts } = useBadges()
   return (
@@ -157,6 +158,7 @@ export default function Topbar({ title, subtitle, profile, theme, onTheme, onLog
           <UserMenu profile={profile} theme={theme} onTheme={onTheme} onLogout={onLogout} />
         </div>
       </div>
+      {showFilters && (
       <div className="filter-bar">
         <div className="month" role="group" aria-label="Month">
           <MonthPicker value={sel.month} onChange={sel.setMonth} />
@@ -172,6 +174,7 @@ export default function Topbar({ title, subtitle, profile, theme, onTheme, onLog
           </select>
         </label>
       </div>
+      )}
     </header>
   )
 }

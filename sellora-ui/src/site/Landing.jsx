@@ -90,7 +90,7 @@ export default function Landing({ theme, onToggleTheme, signedIn }) {
 
       <section id="pricing" className="section">
         <h2>Simple pricing</h2>
-        <p className="muted section-sub">Plans and prices shown here are placeholders and will change before launch.</p>
+        <p className="muted section-sub">Start with 15 days free. Prices are in rupees; 18% GST is added to Pro.</p>
         <div className="plans">
           {PLANS.map((p) => (
             <article key={p.id} className={`card plan ${p.featured ? 'featured' : ''}`}>
@@ -101,7 +101,8 @@ export default function Landing({ theme, onToggleTheme, signedIn }) {
               <ul>
                 {p.items.map((i) => <li key={i}>{i}</li>)}
               </ul>
-              <button className={p.featured ? 'primary' : ''} onClick={() => go('/register')}>{p.cta}</button>
+              <button className={p.featured ? 'primary' : ''} onClick={() => go(p.to || '/register')}>{p.cta}</button>
+              {p.note && <p className="muted small">{p.note}</p>}
             </article>
           ))}
         </div>

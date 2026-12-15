@@ -18,6 +18,8 @@ async function call(path, opts = {}) {
   if (token) headers.Authorization = `Bearer ${token}`
   const res = await fetch(BASE + path, { ...opts, headers })
   if (res.ok) return res
+  // a plan that has ended answers 402: tell the banner so it updates without a reload
+  if (res.status === 402) window.dispatchEvent(new Event('tamqor:plan-changed'))
   let message = `Request failed (${res.status})`
   try {
     const body = await res.json()
@@ -213,3 +215,45 @@ async function saveBlob(path, filename) {
 }
 export const downloadMappingTemplate = (month, onlyUnmapped) =>
   saveBlob(`/api/pnl/mappings/template?month=${encodeURIComponent(month)}&onlyUnmapped=${onlyUnmapped ? 'true' : 'false'}`, `sku-mapping-${month}.csv`)
+
+// ---------------------------------------------------------------- plan and billing
+
+/** { plan, status, entitled, trialEndsAt, paidUntil, daysLeft, proPriceRupees, gstPercent, trialDays } */
+export async function getSubscription() {
+  return (await call('/api/account/subscription')).json()
+}
+
+/** kind: 'ENTERPRISE' or 'UPGRADE'. phone is required. */
+export async function sendEnquiry({ kind, company, teamSize, phone, message }) {
+  return (
+    await call('/api/account/enquiries', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind, company, teamSize, phone, message }),
+    })
+  ).json()
+}
+
+// staff only
+export async function getAdminAccounts() {
+  return (await call('/api/admin/accounts')).json()
+}
+
+/** plan: TRIAL | PRO | ENTERPRISE. paidUntil / trialEndsAt are ISO times. */
+export async function setAccountPlan(id, { plan, paidUntil, trialEndsAt }) {
+  return (
+    await call(`/api/admin/accounts/${id}/subscription`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan, paidUntil, trialEndsAt }),
+    })
+  ).json()
+}
+
+export async function getAdminEnquiries() {
+  return (await call('/api/admin/enquiries')).json()
+}
+
+export async function markEnquiryDone(id) {
+  return (await call(`/api/admin/enquiries/${id}/done`, { method: 'PUT' })).json()
+}

@@ -12,6 +12,8 @@ import Settings from '../pages/Settings'
 import PnlPage from '../pages/finance/PnlPage'
 import UploadPage from '../pages/UploadPage'
 import ProfilePage from '../components/profile/ProfilePage'
+import AdminAccounts from '../pages/AdminAccounts'
+import Billing from '../pages/Billing'
 
 export const ROUTES = {
   '/app': { title: 'Command Center', subtitle: 'How the business is doing, and what needs you today', Page: CommandCenter },
@@ -29,6 +31,8 @@ export const ROUTES = {
   '/app/catalogue/mapping': { title: 'SKU mapping', subtitle: 'Which of your products each marketplace listing sells', Page: SkuMapping },
   '/app/upload': { title: 'Upload reports', subtitle: 'The monthly Flipkart and Meesho reports', Page: UploadPage },
   '/app/settings': { title: 'Settings', subtitle: 'Status thresholds and display', Page: Settings },
+  '/app/billing': { title: 'Plan & billing', subtitle: 'Your plan, what it costs and how to switch it on', Page: Billing },
+  '/app/admin/accounts': { title: 'Accounts', subtitle: 'Staff only: sellers, plans and requests', Page: AdminAccounts },
   '/app/profile': { title: 'My profile', subtitle: 'Your account and business details', Page: ProfilePage },
 }
 
