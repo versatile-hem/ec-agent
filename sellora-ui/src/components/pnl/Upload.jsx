@@ -164,7 +164,7 @@ export default function Upload({ month, onMonthChange, onUploaded }) {
         <MonthPicker value={month} onChange={onMonthChange} label="Reporting month" />
       </div>
       <p className="muted">
-        Upload each marketplace's reports in its own card. Uploading the same report for the same month again replaces the old one. Then open the Report tab.
+        Upload each marketplace's reports in its own card. Uploading the same report for the same month again replaces the old one. Then open Finance, P&L to read the report.
       </p>
       <div className="markets">
         {MARKETS.map((m) => (

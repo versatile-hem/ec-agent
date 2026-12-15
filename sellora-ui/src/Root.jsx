@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getToken, setToken } from './api'
-import App from './App'
+import AppShell from './app/AppShell'
 import Login from './components/Login'
 import Landing from './site/Landing'
 import Register from './site/Register'
@@ -10,7 +10,7 @@ import './site/site.css'
 const THEME_KEY = 'tamqor_theme'
 const systemTheme = () => (window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
 
-/** Routes: / landing, /login, /register, /app (needs a login). */
+/** Routes: / landing, /login, /register, /app and everything under it (needs a login). */
 export default function Root() {
   const route = useRoute()
   const [signedIn, setSignedIn] = useState(!!getToken())
@@ -48,9 +48,9 @@ export default function Root() {
     go('/')
   }
 
-  if (route === '/app') {
+  if (route === '/app' || route.startsWith('/app/')) {
     if (!signedIn) return <Login onLoggedIn={() => setSignedIn(true)} />
-    return <App theme={theme} toggleTheme={toggleTheme} onLogout={logout} />
+    return <AppShell theme={theme} toggleTheme={toggleTheme} onLogout={logout} />
   }
   if (route === '/login') {
     return (

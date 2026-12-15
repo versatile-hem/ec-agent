@@ -1,4 +1,6 @@
 const KEY = 'pnl_token'
+// Same site by default (the dev server proxies /api, Caddy proxies it live). VITE_API_BASE_URL points it elsewhere.
+const BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '')
 
 export const getToken = () => sessionStorage.getItem(KEY)
 export const setToken = (t) => (t ? sessionStorage.setItem(KEY, t) : sessionStorage.removeItem(KEY))
@@ -14,12 +16,12 @@ async function call(path, opts = {}) {
   const headers = { ...(opts.headers || {}) }
   const token = getToken()
   if (token) headers.Authorization = `Bearer ${token}`
-  const res = await fetch(path, { ...opts, headers })
+  const res = await fetch(BASE + path, { ...opts, headers })
   if (res.ok) return res
   let message = `Request failed (${res.status})`
   try {
     const body = await res.json()
-    message = body.error || body.message || message
+    message = body.message || body.error || message
   } catch {
     /* not JSON */
   }
@@ -32,7 +34,7 @@ async function call(path, opts = {}) {
 }
 
 export async function login(username, password) {
-  const res = await fetch('/api/auth/login', {
+  const res = await fetch(`${BASE}/api/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ username, password }),
@@ -101,14 +103,14 @@ export async function setCost({ itemSku, itemName, costPrice, saleGstRate, effec
 
 /** Public: tells the page whether to show the Google button, and which client id to use. */
 export async function getGoogleConfig() {
-  const res = await fetch('/api/auth/google/config')
+  const res = await fetch(`${BASE}/api/auth/google/config`)
   if (!res.ok) return { enabled: false, clientId: '', inviteOnly: false }
   return res.json()
 }
 
 /** Sends Google's ID token to the server, which checks it and returns Tamqor's own session token. */
 export async function googleLogin(credential) {
-  const res = await fetch('/api/auth/google', {
+  const res = await fetch(`${BASE}/api/auth/google`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ credential }),
@@ -117,7 +119,7 @@ export async function googleLogin(credential) {
     let message = `Google sign-in failed (${res.status})`
     try {
       const b = await res.json()
-      message = b.error || b.message || message
+      message = b.message || b.error || message
     } catch {
       /* not JSON */
     }
@@ -141,3 +143,64 @@ export async function updateProfile({ name, businessName, gstin, phone }) {
     })
   ).json()
 }
+
+// ---------------------------------------------------------------- months, expenses, imports, downloads
+
+/** Months that have uploaded reports, newest first. */
+export async function getMonths() {
+  return (await call('/api/pnl/months')).json()
+}
+
+export async function getExpenses(month) {
+  return (await call(`/api/pnl/expenses?month=${encodeURIComponent(month)}`)).json()
+}
+
+/** kind is 'FIXED_MONTHLY' or 'PER_UNIT'. */
+export async function addExpense({ month, kind, category, amount, note }) {
+  return (
+    await call('/api/pnl/expenses', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ month, kind, category, amount, note }),
+    })
+  ).json()
+}
+
+export async function updateExpense(id, { kind, category, amount, note }) {
+  return (
+    await call(`/api/pnl/expenses/${id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind, category, amount, note }),
+    })
+  ).json()
+}
+
+export async function deleteExpense(id) {
+  await call(`/api/pnl/expenses/${id}`, { method: 'DELETE' })
+}
+
+/** Copies one month's expenses into a month that has none. */
+export async function copyExpenses(from, to) {
+  return (await call(`/api/pnl/expenses/copy?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { method: 'POST' })).json()
+}
+
+async function importCsv(path, file) {
+  const form = new FormData()
+  form.append('file', file)
+  return (await call(path, { method: 'POST', body: form })).json()
+}
+export const importMappings = (file) => importCsv('/api/pnl/mappings/import', file)
+export const importCosts = (file) => importCsv('/api/pnl/costs/import', file)
+
+async function saveBlob(path, filename) {
+  const blob = await (await call(path)).blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  URL.revokeObjectURL(url)
+}
+export const downloadMappingTemplate = (month, onlyUnmapped) =>
+  saveBlob(`/api/pnl/mappings/template?month=${encodeURIComponent(month)}&onlyUnmapped=${onlyUnmapped ? 'true' : 'false'}`, `sku-mapping-${month}.csv`)
