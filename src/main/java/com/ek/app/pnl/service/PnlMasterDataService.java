@@ -40,6 +40,7 @@ public class PnlMasterDataService {
     private final ChannelSkuMapRepository mapRepo;
     private final ItemCostRepository costRepo;
     private final PnlExpenseRepository expenseRepo;
+    private final com.ek.app.pnl.db.PnlUploadRepository uploadRepo;
     private final PnlChannelLineRepository lineRepo;
     private final com.ek.app.account.CurrentAccount currentAccount;
 
@@ -229,6 +230,26 @@ public class PnlMasterDataService {
         e.setAmount(amount);
         e.setNote(note);
         return expenseRepo.save(e);
+    }
+
+    /** Changes one expense of the signed-in account (month stays the same). */
+    @Transactional
+    public PnlExpense updateExpense(Long id, PnlExpense.Kind kind, String category, BigDecimal amount, String note) {
+        PnlExpense e = expenseRepo.findByIdAndAccountId(id, currentAccount.id())
+                .orElseThrow(() -> new IllegalArgumentException("Expense not found"));
+        if (kind == null) throw new IllegalArgumentException("kind must be PER_UNIT or FIXED_MONTHLY");
+        if (category == null || category.isBlank()) throw new IllegalArgumentException("category is required");
+        if (amount == null || amount.signum() < 0) throw new IllegalArgumentException("amount must be 0 or more");
+        e.setKind(kind);
+        e.setCategory(category.trim());
+        e.setAmount(amount);
+        e.setNote(note);
+        return expenseRepo.save(e);
+    }
+
+    /** Months with at least one uploaded report, newest first. */
+    public List<String> months() {
+        return uploadRepo.findMonths(currentAccount.id());
     }
 
     @Transactional

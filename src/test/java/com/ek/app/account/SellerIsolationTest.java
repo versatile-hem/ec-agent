@@ -35,6 +35,8 @@ class SellerIsolationTest {
     @Autowired AccountService accounts;
     @Autowired JwtService jwt;
     @Autowired ObjectMapper json;
+    @Autowired AccountRepository accountRepo;
+    @Autowired com.ek.app.pnl.db.PnlUploadRepository uploadRepo;
 
     String alice, bob, ops;
 
@@ -113,6 +115,48 @@ class SellerIsolationTest {
         assertTrue(bobStatus >= 400, "Bob's delete must fail, got " + bobStatus);
         assertEquals(1, getJson("/api/pnl/expenses?month=2026-11", alice).size(), "Alice's expense is still there");
         mvc.perform(delete("/api/pnl/expenses/" + id).header("Authorization", alice)).andExpect(status().is2xxSuccessful());
+    }
+
+    @Test
+    void expenseCanBeEditedOnlyByItsOwner() throws Exception {
+        String res = mvc.perform(post("/api/pnl/expenses").header("Authorization", alice).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"month\":\"2026-11\",\"kind\":\"FIXED_MONTHLY\",\"category\":\"Rent\",\"amount\":15000}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        long id = json.readTree(res).get("id").asLong();
+        String edit = "{\"kind\":\"PER_UNIT\",\"category\":\"Packing\",\"amount\":4.5,\"note\":\"box\"}";
+
+        int bobStatus = mvc.perform(put("/api/pnl/expenses/" + id).header("Authorization", bob).contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andReturn().getResponse().getStatus();
+        assertTrue(bobStatus >= 400, "Bob must not edit Alice's expense, got " + bobStatus);
+        assertEquals("Rent", getJson("/api/pnl/expenses?month=2026-11", alice).get(0).get("category").asText(), "unchanged after Bob's attempt");
+
+        mvc.perform(put("/api/pnl/expenses/" + id).header("Authorization", alice).contentType(MediaType.APPLICATION_JSON).content(edit))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.category").value("Packing")).andExpect(jsonPath("$.kind").value("PER_UNIT"));
+        assertEquals("2026-11", getJson("/api/pnl/expenses?month=2026-11", alice).get(0).get("month").asText(), "month stays the same");
+        int bad = mvc.perform(put("/api/pnl/expenses/" + id).header("Authorization", alice).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"PER_UNIT\",\"category\":\"\",\"amount\":1}")).andReturn().getResponse().getStatus();
+        assertEquals(400, bad, "an empty category is a client error");
+        mvc.perform(delete("/api/pnl/expenses/" + id).header("Authorization", alice)).andExpect(status().is2xxSuccessful());
+    }
+
+    @Test
+    void monthsListIsPerSellerAndNewestFirst() throws Exception {
+        assertEquals(0, getJson("/api/pnl/months", bob).size(), "a seller with no uploads has no months");
+        Long aliceId = accountRepo.findByEmailIgnoreCase("alice@example.com").orElseThrow().getId();
+        for (String m : List.of("2026-09", "2026-11", "2026-10", "2026-11")) {
+            var u = new com.ek.app.pnl.db.PnlUpload();
+            u.setAccountId(aliceId);
+            u.setChannel("MEESHO");
+            u.setReportType("CATALOG_PROFIT" + (m.equals("2026-11") ? uploadRepo.count() : ""));
+            u.setMonth(m);
+            u.setFileName("test.csv");
+            u.setRowCount(1);
+            uploadRepo.save(u);
+        }
+        JsonNode months = getJson("/api/pnl/months", alice);
+        assertEquals(List.of("2026-11", "2026-10", "2026-09"), java.util.stream.StreamSupport.stream(months.spliterator(), false).map(JsonNode::asText).toList());
+        assertEquals(0, getJson("/api/pnl/months", bob).size(), "Bob still sees nothing");
+        mvc.perform(get("/api/pnl/months")).andExpect(status().isUnauthorized());
     }
 
     @Test

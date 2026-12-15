@@ -72,6 +72,12 @@ public class PnlController {
         return Map.of("rowsUpdated", reportService.refreshGst(month));
     }
 
+    /** Months that have uploaded reports, newest first: ["2026-11","2026-10"]. */
+    @GetMapping("/months")
+    public List<String> months() {
+        return masterData.months();
+    }
+
     @GetMapping("/report")
     public PnlReportService.Report report(@RequestParam String month) {
         return reportService.build(month);
@@ -172,6 +178,12 @@ public class PnlController {
     public PnlExpense addExpense(@RequestBody ExpenseRequest req) {
         if (req.month() == null) throw new IllegalArgumentException("month is required");
         return masterData.addExpense(req.month(), req.kind(), req.category(), req.amount(), req.note());
+    }
+
+    /** Body like POST /expenses (the month cannot be changed). */
+    @PutMapping("/expenses/{id}")
+    public PnlExpense updateExpense(@PathVariable Long id, @RequestBody ExpenseRequest req) {
+        return masterData.updateExpense(id, req.kind(), req.category(), req.amount(), req.note());
     }
 
     @DeleteMapping("/expenses/{id}")
