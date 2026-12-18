@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { getProfile } from '../api'
 import AskPanel from '../components/AskPanel'
 import PlanBanner from '../components/billing/PlanBanner'
+import SampleBanner from '../components/SampleBanner'
 import ProductDrawer from '../components/ProductDrawer'
 import { ToastProvider } from '../components/Toast'
 import { rolesFor } from '../config/nav'
@@ -13,7 +14,7 @@ import Sidebar from './Sidebar'
 import Topbar from './Topbar'
 
 // pages where the month and channel pickers mean nothing
-const NO_FILTERS = new Set(['/app/profile', '/app/settings', '/app/billing', '/app/admin/accounts'])
+const NO_FILTERS = new Set(['/app/operations/orders', '/app/profile', '/app/settings', '/app/billing', '/app/admin/accounts'])
 
 /** The signed-in app: menu, top bar, the page for the current address, and the panels that slide over it. */
 export default function AppShell({ theme, toggleTheme, onLogout }) {
@@ -62,6 +63,7 @@ export default function AppShell({ theme, toggleTheme, onLogout }) {
             title={route?.title || 'Page not found'} subtitle={route?.subtitle} profile={profile} theme={theme} onTheme={toggleTheme}
             onLogout={onLogout} onMenu={() => setMenu(true)} onAsk={() => setAsk(true)} alertsOpen={alerts} onAlerts={() => setAlerts(!alerts)} showFilters={!NO_FILTERS.has(path)}
           />
+          <SampleBanner />
           <PlanBanner />
           <main id="main-content">
             {!route ? (

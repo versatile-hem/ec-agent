@@ -20,7 +20,7 @@ const blank = (kind) => ({ kind, category: '', amount: '', note: '' })
 function ExpenseForm({ draft, setDraft, onSave, onCancel, busy, saveLabel }) {
   const valid = draft.category.trim() !== '' && Number(draft.amount) > 0
   return (
-    <form className="expense-form" onSubmit={(e) => { e.preventDefault(); if (valid && !busy) onSave() }}>
+    <form className="expense-form" method="post" onSubmit={(e) => { e.preventDefault(); if (valid && !busy) onSave() }}>
       <label>
         <span>What for</span>
         <input list={`sug-${draft.kind}`} value={draft.category} placeholder={KINDS[draft.kind].hint} onChange={(e) => setDraft({ ...draft, category: e.target.value })} required />

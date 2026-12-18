@@ -325,3 +325,108 @@ export function prevMonthOf(ym) {
   const d = new Date(y, m - 2, 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
+
+// ---------------------------------------------------------------- the board view (Command Center)
+
+/**
+ * A change that reads right for money. A percentage against a tiny or negative base is meaningless
+ * (profit from ₹19K to −₹62K is not "−425%"), so then the rupee change is shown instead.
+ * Returns { amount, pct, direction, good, asAmount }, or null when either side is missing.
+ */
+export function moneyChange(current, previous, { goodWhen = 'up' } = {}) {
+  if (current == null || previous == null) return null
+  const amount = current - previous
+  const pct = previous !== 0 ? (amount / Math.abs(previous)) * 100 : null
+  const direction = Math.abs(amount) < 0.5 ? 'flat' : amount > 0 ? 'up' : 'down'
+  const good = direction === 'flat' ? null : direction === goodWhen
+  const asAmount = pct == null || previous <= 0 || current < 0 || Math.abs(pct) > 200
+  return { amount, pct, direction, good, asAmount }
+}
+
+/** The month-by-month table: one row per month with the figures a board looks at, and each month's change on the one before. */
+export function boardRows(trendRows, months, channel) {
+  const byMonth = new Map((trendRows || []).map((r) => [r.month, r]))
+  const rows = months.map((month) => {
+    const row = byMonth.get(month)
+    if (!row) return { month, has: false }
+    const t = rowTotals(row, channel)
+    const rev = netRevenue(t)
+    return {
+      month, has: true, sales: n(t.salesAmount), netRevenue: rev, profit: n(t.profit), margin: ratio(t.profit, rev),
+      ads: n(t.ads), adsPct: adsPctOfSales(t), units: n(t.netUnits), returnRate: returnRate(t),
+    }
+  })
+  let last = null
+  for (const r of rows) {
+    if (!r.has) continue
+    r.prev = last
+    r.d = last
+      ? { sales: moneyChange(r.sales, last.sales), profit: moneyChange(r.profit, last.profit), ads: moneyChange(r.ads, last.ads, { goodWhen: 'down' }), units: moneyChange(r.units, last.units) }
+      : null
+    last = r
+  }
+  return rows
+}
+
+/** Sums the months of a board table that have a report (the "total" row). */
+export function boardTotal(rows) {
+  const has = rows.filter((r) => r.has)
+  if (!has.length) return null
+  const add = (k) => has.reduce((t, r) => t + n(r[k]), 0)
+  const rev = add('netRevenue')
+  return { months: has.length, sales: add('sales'), netRevenue: rev, profit: add('profit'), margin: ratio(add('profit'), rev), ads: add('ads'), adsPct: ratio(add('ads'), add('sales')), units: add('units') }
+}
+
+/** Needs-action items grouped into the few problems they really are, each with its rupee impact and where to fix it. */
+export function groupActions(items) {
+  const defs = [
+    { kind: 'ads', title: 'Ads cost more than they earn', unit: 'listing', to: '/app/marketing/check' },
+    { kind: 'loss', title: 'Loss-making listings', unit: 'listing', to: '/app/finance/pnl' },
+    { kind: 'unmapped', title: 'Not mapped to a product, so cost is missing', unit: 'listing', to: '/app/catalogue/mapping' },
+    { kind: 'cost', title: 'Mapped products without a cost price', unit: 'listing', to: '/app/catalogue/products' },
+  ]
+  return defs
+    .map((d) => {
+      const hit = (items || []).filter((it) => (it.kinds || []).includes(d.kind))
+      return { ...d, count: hit.length, impact: hit.reduce((t, it) => t + n(it.impact), 0), top: hit[0] || null }
+    })
+    .filter((g) => g.count > 0)
+    .sort((a, b) => b.impact - a.impact)
+}
+
+/**
+ * Up to three plain sentences for the top of the page: what happened, what moved it, what to watch.
+ * Pure text from the numbers, so it can be checked: no guessing, nothing that is not in the report.
+ */
+export function boardHeadline({ s, ps, top, products, groups, complete }) {
+  if (!s) return []
+  const out = []
+  const rev = netRevenue(s)
+  const profit = n(s.profit)
+  const mc = ps ? moneyChange(profit, ps.profit) : null
+  const rc = ps ? change(rev, netRevenue(ps)) : null
+  let line = profit >= 0
+    ? `Net profit was ₹${Math.round(profit).toLocaleString('en-IN')} on revenue of ₹${Math.round(rev).toLocaleString('en-IN')}.`
+    : `The month made a net loss of ₹${Math.round(-profit).toLocaleString('en-IN')} on revenue of ₹${Math.round(rev).toLocaleString('en-IN')}.`
+  if (mc && mc.direction !== 'flat') {
+    const move = mc.direction === 'up' ? 'up' : 'down'
+    line += ` Profit is ${move} ₹${Math.round(Math.abs(mc.amount)).toLocaleString('en-IN')} on last month`
+    line += rc && rc.direction !== 'flat' ? ` and revenue is ${rc.direction} ${Math.abs(rc.delta).toFixed(0)}%.` : '.'
+  }
+  out.push({ tone: profit >= 0 ? 'good' : 'bad', text: line })
+
+  const worst = (products || []).filter((p) => n(p.profit) < 0).sort((a, b) => n(a.profit) - n(b.profit))[0]
+  if (top && top.share >= 50) {
+    const loses = (products || []).find((p) => p.itemSku === top.sku && n(p.profit) < 0)
+    out.push({
+      tone: loses ? 'bad' : 'warn',
+      text: `${top.sku} is ${Math.round(top.share)}% of units sold${loses ? ` and it lost ₹${Math.round(-n(loses.profit)).toLocaleString('en-IN')} this month` : ', so one product carries the business'}.`,
+    })
+  } else if (worst) {
+    out.push({ tone: 'warn', text: `${worst.itemSku} is the biggest loser at −₹${Math.round(-n(worst.profit)).toLocaleString('en-IN')}.` })
+  }
+  const ads = (groups || []).find((g) => g.kind === 'ads')
+  if (ads) out.push({ tone: 'warn', text: `${ads.count} listing${ads.count === 1 ? '' : 's'} spend more on ads than they earn, about ₹${Math.round(ads.impact).toLocaleString('en-IN')} too much.` })
+  if (complete === false && out.length < 3) out.push({ tone: 'warn', text: 'Some listings are not mapped yet, so profit looks better than it is.' })
+  return out.slice(0, 3)
+}
