@@ -79,7 +79,7 @@ export default function AdminAccounts({ profile }) {
   ]
   const enquiryColumns = [
     { key: 'createdAt', label: 'When', align: 'left', sortValue: (e) => e.createdAt, render: (e) => fmtDate(e.createdAt) },
-    { key: 'kind', label: 'Asking for', align: 'left', render: (e) => (e.kind === 'ENTERPRISE' ? 'Enterprise' : 'Switch on Pro') },
+    { key: 'kind', label: 'Asking for', align: 'left', render: (e) => (e.kind === 'ENTERPRISE' ? 'Enterprise' : e.kind === 'AUTOMATION' ? 'Order & label automation' : 'Switch on Pro') },
     { key: 'email', label: 'Who', align: 'left', render: (e) => <><b>{e.email}</b><div className="muted small">{e.company}{e.teamSize ? ` · ${e.teamSize}` : ''}</div></> },
     { key: 'phone', label: 'Phone', align: 'left' },
     { key: 'message', label: 'Note', align: 'left' },

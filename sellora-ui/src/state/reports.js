@@ -2,6 +2,8 @@
 // refreshReports() forgets everything: call it after an upload, a mapping, a cost or an expense changes.
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { getMonths, getReport, getTrend } from '../api'
+import { isSampleOn } from '../sample/flag'
+import { sampleMonths, sampleReport, sampleTrendRows } from '../sample/sampleData'
 
 const store = { reports: new Map(), inflight: new Map(), trends: new Map(), version: 0, subs: new Set() }
 const subscribe = (fn) => {
@@ -11,6 +13,7 @@ const subscribe = (fn) => {
 const useVersion = () => useSyncExternalStore(subscribe, () => store.version)
 
 export function loadReport(month) {
+  if (isSampleOn()) return Promise.resolve(sampleReport(month))
   if (store.reports.has(month)) return Promise.resolve(store.reports.get(month))
   if (store.inflight.has(month)) return store.inflight.get(month)
   const version = store.version
@@ -69,7 +72,7 @@ export function useMonths() {
   const [state, setState] = useState({ months: [], loading: true, error: '' })
   useEffect(() => {
     let live = true
-    getMonths()
+    ;(isSampleOn() ? Promise.resolve(sampleMonths()) : getMonths())
       .then((m) => live && setState({ months: m, loading: false, error: '' }))
       .catch((e) => live && setState({ months: [], loading: false, error: e.message }))
     return () => {
@@ -87,7 +90,7 @@ export function useTrend(from, to) {
   useEffect(() => {
     let live = true
     const cached = store.trends.get(key)
-    const run = cached ? Promise.resolve(cached) : getTrend(from, to).then((rows) => {
+    const run = isSampleOn() ? Promise.resolve(sampleTrendRows(from, to)) : cached ? Promise.resolve(cached) : getTrend(from, to).then((rows) => {
       store.trends.set(key, rows)
       return rows
     })

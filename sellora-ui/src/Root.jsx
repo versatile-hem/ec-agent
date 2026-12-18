@@ -3,7 +3,9 @@ import { getToken, setToken } from './api'
 import AppShell from './app/AppShell'
 import Login from './components/Login'
 import Landing from './site/Landing'
+import { Contact, Privacy, Refunds, Terms } from './site/legal'
 import Register from './site/Register'
+import Try from './site/Try'
 import { go, useRoute } from './site/route'
 import './site/site.css'
 
@@ -72,5 +74,11 @@ export default function Root() {
       />
     )
   }
+  const pub = { theme, onToggleTheme: toggleTheme, signedIn }
+  if (route === '/try') return <Try {...pub} />
+  if (route === '/privacy') return <Privacy {...pub} />
+  if (route === '/terms') return <Terms {...pub} />
+  if (route === '/refunds') return <Refunds {...pub} />
+  if (route === '/contact') return <Contact {...pub} />
   return <Landing theme={theme} onToggleTheme={toggleTheme} signedIn={signedIn} />
 }

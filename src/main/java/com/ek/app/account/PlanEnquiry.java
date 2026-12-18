@@ -22,6 +22,8 @@ import lombok.Setter;
 public class PlanEnquiry {
     public static final String ENTERPRISE = "ENTERPRISE";
     public static final String UPGRADE = "UPGRADE";
+    /** Asking us to set up order and label automation at their packing desk. */
+    public static final String AUTOMATION = "AUTOMATION";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -30,7 +32,7 @@ public class PlanEnquiry {
     @Column(name = "account_id", nullable = false)
     private Long accountId;
 
-    /** ENTERPRISE or UPGRADE. */
+    /** ENTERPRISE, UPGRADE or AUTOMATION. */
     @Column(nullable = false, length = 20)
     private String kind;
 

@@ -236,6 +236,12 @@ class SubscriptionTest {
         mvc.perform(post("/api/account/enquiries").header("Authorization", s.token()).contentType(MediaType.APPLICATION_JSON).content(ok)).andExpect(status().isCreated());
         mvc.perform(post("/api/account/enquiries").header("Authorization", s.token()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"kind\":\"upgrade\",\"phone\":\"9876543210\"}")).andExpect(status().isCreated());
+        // asking us to set up order and label automation is a third kind, and still needs a phone number
+        Seller packer = seller();
+        mvc.perform(post("/api/account/enquiries").header("Authorization", packer.token()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"AUTOMATION\"}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/account/enquiries").header("Authorization", packer.token()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"kind\":\"automation\",\"phone\":\"9876543210\",\"message\":\"Flipkart, TSC printer\"}")).andExpect(status().isCreated());
         mvc.perform(post("/api/account/enquiries").header("Authorization", s.token()).contentType(MediaType.APPLICATION_JSON).content(ok)).andExpect(status().isCreated());
         mvc.perform(post("/api/account/enquiries").header("Authorization", s.token()).contentType(MediaType.APPLICATION_JSON).content(ok)).andExpect(status().isTooManyRequests());
         mvc.perform(post("/api/account/enquiries").header("Authorization", other.token()).contentType(MediaType.APPLICATION_JSON).content(ok)).andExpect(status().isCreated()); // the limit is per seller

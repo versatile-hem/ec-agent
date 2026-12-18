@@ -23,7 +23,10 @@ export const NAV = [
   },
   {
     id: 'operations', label: 'Operations', icon: 'truck', roles: [OWNER, PACKER],
-    children: [{ id: 'returns', label: 'Returns & RTO', path: '/app/operations/returns' }],
+    children: [
+      { id: 'orders-labels', label: 'Orders & labels', path: '/app/operations/orders' },
+      { id: 'returns', label: 'Returns & RTO', path: '/app/operations/returns' },
+    ],
   },
   { id: 'inventory', label: 'Inventory', icon: 'lock', path: '/app/inventory', roles: [OWNER], locked: true },
   {
