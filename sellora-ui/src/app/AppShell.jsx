@@ -14,7 +14,7 @@ import Sidebar from './Sidebar'
 import Topbar from './Topbar'
 
 // pages where the month and channel pickers mean nothing
-const NO_FILTERS = new Set(['/app/operations/orders', '/app/profile', '/app/settings', '/app/billing', '/app/admin/accounts'])
+const NO_FILTERS = new Set(['/app/operations/orders', '/app/operations/automations', '/app/operations/labels-setup', '/app/profile', '/app/settings', '/app/billing', '/app/admin/accounts'])
 
 /** The signed-in app: menu, top bar, the page for the current address, and the panels that slide over it. */
 export default function AppShell({ theme, toggleTheme, onLogout }) {

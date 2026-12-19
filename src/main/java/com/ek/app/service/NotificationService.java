@@ -56,6 +56,27 @@ public class NotificationService {
         }
     }
 
+    /** Sends one plain mail to one address (a seller's alert address). @return false when mail is not set up or sending failed */
+    public boolean sendTo(String to, String subject, String text) {
+        JavaMailSender sender = mailSender.getIfAvailable();
+        if (sender == null || to == null || to.isBlank()) {
+            log.warn("Mail not sent (mail is not configured or no address): {}", subject);
+            return false;
+        }
+        try {
+            SimpleMailMessage mail = new SimpleMailMessage();
+            mail.setTo(to.trim());
+            mail.setFrom(mailUsername.isBlank() ? System.getProperty("mail.from", "noreply@localhost") : mailUsername);
+            mail.setSubject(subject);
+            mail.setText(text);
+            sender.send(mail);
+            return true;
+        } catch (Exception e) {
+            log.error("Failed to send mail to a seller", e);
+            return false;
+        }
+    }
+
     public void notifyAdmin(String message) {
         JavaMailSender sender = mailSender.getIfAvailable();
         if (sender == null || recipients == null || recipients.isBlank()) {

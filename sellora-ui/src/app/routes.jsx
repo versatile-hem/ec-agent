@@ -6,6 +6,8 @@ import Expenses from '../pages/finance/Expenses'
 import Gst from '../pages/finance/Gst'
 import Inventory from '../pages/inventory/Inventory'
 import { AdsCheck, AdsOverview } from '../pages/marketing/Marketing'
+import Automations from '../pages/operations/Automations'
+import LabelSetup from '../pages/operations/LabelSetup'
 import OrdersLabels from '../pages/operations/OrdersLabels'
 import Returns from '../pages/operations/Returns'
 import { SalesByChannel, SalesByProduct, SalesOverview } from '../pages/sales/Sales'
@@ -23,7 +25,9 @@ export const ROUTES = {
   '/app/sales/product': { title: 'Sales by product', subtitle: 'Every product, best profit first', Page: SalesByProduct },
   '/app/marketing/ads': { title: 'Ads overview', subtitle: 'What ads cost against what you sold', Page: AdsOverview },
   '/app/marketing/check': { title: 'Listings ads check', subtitle: 'Listings where the ads cost more than the listing earns', Page: AdsCheck },
-  '/app/operations/orders': { title: 'Orders & labels', subtitle: 'Order accepting, labels, printing and dispatch', Page: OrdersLabels },
+  '/app/operations/automations': { title: 'Automations', subtitle: 'Jobs Tamqor can run for you', Page: Automations },
+  '/app/operations/orders': { title: 'Dispatch & labels', subtitle: 'New orders, their labels, and what needs you', Page: OrdersLabels },
+  '/app/operations/labels-setup': { title: 'Set up Flipkart auto-labels', subtitle: 'Four short steps. You can stop and continue later', Page: LabelSetup },
   '/app/operations/returns': { title: 'Returns & RTO', subtitle: 'What comes back, and which listings it comes back from', Page: Returns },
   '/app/inventory': { title: 'Inventory', subtitle: 'Coming soon', Page: Inventory },
   '/app/finance/pnl': { title: 'Profit & loss', subtitle: 'From sales to what is really left', Page: PnlPage },

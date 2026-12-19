@@ -257,3 +257,57 @@ export async function getAdminEnquiries() {
 export async function markEnquiryDone(id) {
   return (await call(`/api/admin/enquiries/${id}/done`, { method: 'PUT' })).json()
 }
+
+// ---------------------------------------------------------------- Flipkart auto-labels
+
+/** JSON in and out; an empty answer (a delete) gives null. */
+async function callJson(path, method = 'GET', body) {
+  const opts = { method }
+  if (body !== undefined) {
+    opts.headers = { 'Content-Type': 'application/json' }
+    opts.body = JSON.stringify(body)
+  }
+  const text = await (await call(path, opts)).text()
+  return text ? JSON.parse(text) : null
+}
+
+export const getLabelSettings = () => callJson('/api/autolabel/settings')
+export const saveLabelSettings = (patch) => callJson('/api/autolabel/settings', 'PUT', patch)
+export const connectFlipkart = (appId, appSecret) => callJson('/api/autolabel/connect', 'POST', { appId, appSecret })
+export const disconnectFlipkart = () => callJson('/api/autolabel/connect', 'DELETE')
+export const getLabelProducts = () => callJson('/api/autolabel/products')
+export const saveLabelProduct = (p) => callJson('/api/autolabel/products', 'PUT', p)
+export const deleteLabelProduct = (sku) => callJson(`/api/autolabel/products?sku=${encodeURIComponent(sku)}`, 'DELETE')
+export const getLabelAgents = () => callJson('/api/autolabel/agents')
+export const createLabelAgent = (name) => callJson('/api/autolabel/agents', 'POST', { name })
+export const removeLabelAgent = (id) => callJson(`/api/autolabel/agents/${id}`, 'DELETE')
+export const sendTestLabel = () => callJson('/api/autolabel/test-label', 'POST', {})
+export const getTestLabel = (id) => callJson(`/api/autolabel/test-label/${id}`)
+export const confirmTestPrint = (ok) => callJson('/api/autolabel/test-label/confirm', 'POST', { ok })
+export const getLabelDashboard = () => callJson('/api/autolabel/dashboard')
+export const checkLabelsNow = () => callJson('/api/autolabel/check-now', 'POST', {})
+export const printAllLabels = () => callJson('/api/autolabel/print-all', 'POST', {})
+export const reprintLabel = (id) => callJson(`/api/autolabel/jobs/${id}/reprint`, 'POST', {})
+export const markLabelReady = (id) => callJson(`/api/autolabel/jobs/${id}/mark-ready`, 'POST', {})
+
+export async function importLabelProducts(file) {
+  const form = new FormData()
+  form.append('file', file)
+  return (await call('/api/autolabel/products/import', { method: 'POST', body: form })).json()
+}
+
+export async function downloadLabelTemplate() {
+  const blob = await (await call('/api/autolabel/products/template')).blob()
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = 'tamqor-box-sizes.csv'
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+/** Opens one shipment's label PDF in a new tab (the request carries the login, so it cannot be a plain link). */
+export async function openLabelPdf(id) {
+  const blob = await (await call(`/api/autolabel/jobs/${id}/label`)).blob()
+  window.open(URL.createObjectURL(blob), '_blank', 'noopener')
+}
