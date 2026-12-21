@@ -23,5 +23,12 @@ public record PendingOrder(
         @JsonProperty("label") Boolean labelGenerated,
         @JsonProperty("label_downloaded") Boolean labelDownloaded,
         @JsonProperty("is_manifested") Boolean manifested,
-        @JsonProperty("is_express") Boolean express) {
+        @JsonProperty("is_express") Boolean express,
+        @JsonProperty("auto_retrying_label_generation") Boolean autoRetryingLabelGeneration) {
+
+    /** True when Meesho has not generated this order's label yet and is not already retrying it by itself. */
+    public boolean needsLabelRequest() {
+        return !Boolean.TRUE.equals(labelGenerated) && !Boolean.TRUE.equals(labelDownloaded)
+                && !Boolean.TRUE.equals(autoRetryingLabelGeneration) && groupingKey != null;
+    }
 }
