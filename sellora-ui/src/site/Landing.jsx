@@ -1,9 +1,10 @@
 import { Wedges } from '../components/Wedges'
 import SiteHeader from './SiteHeader'
-import { FAQ, FEATURES, PLANS, STEPS } from './content'
+import { AUTOMATION, FAQ, FEATURES, PLANS, STEPS } from './content'
 import { go } from './route'
+import SiteFooter from './SiteFooter'
+import { startLabel, startTarget, useSignupMode } from './signup'
 
-const YEAR = new Date().getFullYear()
 const scrollTo = (id) => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 
 function Preview() {
@@ -39,6 +40,8 @@ function Preview() {
 }
 
 export default function Landing({ theme, onToggleTheme, signedIn }) {
+  const { inviteOnly } = useSignupMode()
+  const start = startTarget(inviteOnly)
   return (
     <div className="site">
       <SiteHeader theme={theme} onToggleTheme={onToggleTheme} signedIn={signedIn} onScroll={scrollTo} />
@@ -51,8 +54,9 @@ export default function Landing({ theme, onToggleTheme, signedIn }) {
             Tamqor brings your orders, settlements and costs into one ledger, so you see profit after fees, returns, ads and GST, not just sales.
           </p>
           <div className="hero-cta">
-            <button className="primary big" onClick={() => go(signedIn ? '/app' : '/register')}>{signedIn ? 'Open dashboard' : 'Get started'}</button>
-            <button className="big" onClick={() => scrollTo('how')}>See how it works</button>
+            <button className="primary big" onClick={() => go(signedIn ? '/app' : start)}>{signedIn ? 'Open dashboard' : startLabel(inviteOnly, 'Get started')}</button>
+            <button className="big" onClick={() => go('/try')}>Try it in 2 minutes</button>
+            <button className="big ghost" onClick={() => scrollTo('how')}>See how it works</button>
           </div>
           <p className="muted small">Works with Flipkart and Meesho reports. Amazon is planned.</p>
         </div>
@@ -88,9 +92,30 @@ export default function Landing({ theme, onToggleTheme, signedIn }) {
         </ol>
       </section>
 
-      <section id="pricing" className="section">
+      <section id="automation" className="section">
+        <h2>{AUTOMATION.title}</h2>
+        <p className="muted section-sub">{AUTOMATION.lead}</p>
+        <ol className="steps">
+          {AUTOMATION.steps.map((st, i) => (
+            <li key={st.title} className="card">
+              <span className="step-n">{i + 1}</span>
+              <h3>{st.title}</h3>
+              <p className="muted">{st.text}</p>
+            </li>
+          ))}
+        </ol>
+        <div className="card automation-note">
+          <span className="status">{AUTOMATION.status}</span>
+          <p>{AUTOMATION.note}</p>
+          <button className="primary" onClick={() => go('/contact')}>{AUTOMATION.cta}</button>
+        </div>
+      </section>
+
+      <section id="pricing" className="section alt">
         <h2>Simple pricing</h2>
-        <p className="muted section-sub">Start with 15 days free. Prices are in rupees; 18% GST is added to Pro.</p>
+        <p className="muted section-sub">
+          {inviteOnly ? 'Tamqor is invite-only for now. Invited sellers start with 15 days free.' : 'Start with 15 days free.'} Prices are in rupees; 18% GST is added to Pro.
+        </p>
         <div className="plans">
           {PLANS.map((p) => (
             <article key={p.id} className={`card plan ${p.featured ? 'featured' : ''}`}>
@@ -101,14 +126,13 @@ export default function Landing({ theme, onToggleTheme, signedIn }) {
               <ul>
                 {p.items.map((i) => <li key={i}>{i}</li>)}
               </ul>
-              <button className={p.featured ? 'primary' : ''} onClick={() => go(p.to || '/register')}>{p.cta}</button>
-              {p.note && <p className="muted small">{p.note}</p>}
+              <button className={p.featured ? 'primary' : ''} onClick={() => go(p.id === 'enterprise' ? '/contact' : start)}>{p.id === 'enterprise' ? p.cta : startLabel(inviteOnly, p.cta)}</button>
             </article>
           ))}
         </div>
       </section>
 
-      <section id="faq" className="section alt">
+      <section id="faq" className="section">
         <h2>Questions</h2>
         <div className="faq">
           {FAQ.map((f) => (
@@ -123,13 +147,10 @@ export default function Landing({ theme, onToggleTheme, signedIn }) {
       <section className="cta-band">
         <h2>Start with last month’s reports</h2>
         <p>Upload them and see where the money went.</p>
-        <button className="primary big" onClick={() => go(signedIn ? '/app' : '/register')}>{signedIn ? 'Open dashboard' : 'Create your account'}</button>
+        <button className="primary big" onClick={() => go(signedIn ? '/app' : start)}>{signedIn ? 'Open dashboard' : startLabel(inviteOnly, 'Create your account')}</button>
       </section>
 
-      <footer className="site-footer">
-        <span>© {YEAR} Tamqor</span>
-        <span className="muted">From “tamkarum”, the Babylonian merchant.</span>
-      </footer>
+      <SiteFooter />
     </div>
   )
 }

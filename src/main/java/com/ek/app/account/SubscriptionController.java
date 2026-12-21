@@ -55,8 +55,8 @@ public class SubscriptionController {
     public ResponseEntity<Map<String, String>> enquire(@RequestBody EnquiryRequest b) {
         Account a = current.get();
         String kind = b.kind() == null ? "" : b.kind().trim().toUpperCase(java.util.Locale.ROOT);
-        if (!PlanEnquiry.ENTERPRISE.equals(kind) && !PlanEnquiry.UPGRADE.equals(kind)) {
-            throw new IllegalArgumentException("kind must be ENTERPRISE or UPGRADE");
+        if (!PlanEnquiry.ENTERPRISE.equals(kind) && !PlanEnquiry.UPGRADE.equals(kind) && !PlanEnquiry.AUTOMATION.equals(kind)) {
+            throw new IllegalArgumentException("kind must be ENTERPRISE, UPGRADE or AUTOMATION");
         }
         String phone = trim(b.phone(), 30);
         if (phone == null) throw new IllegalArgumentException("Please give a phone number we can reach you on");

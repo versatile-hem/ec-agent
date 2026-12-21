@@ -9,6 +9,7 @@ const TEAM = ['Just me', '2 to 5 people', '6 to 25 people', 'More than 25']
  */
 export default function EnquiryDialog({ kind, profile, onClose, onSent }) {
   const enterprise = kind === 'ENTERPRISE'
+  const automation = kind === 'AUTOMATION'
   const ref = useRef(null)
   const [phone, setPhone] = useState(profile?.phone || '')
   const [company, setCompany] = useState(profile?.businessName || '')
@@ -41,11 +42,13 @@ export default function EnquiryDialog({ kind, profile, onClose, onSent }) {
       <div className="dialog-body">
         <header className="dialog-head">
           <div>
-            <h2 id="enq-title">{enterprise ? 'Talk to us about Enterprise' : 'Switch on the Pro plan'}</h2>
+            <h2 id="enq-title">{enterprise ? 'Talk to us about Enterprise' : automation ? 'Set up order and label automation' : 'Switch on the Pro plan'}</h2>
             <p className="muted small">
               {enterprise
                 ? 'Tell us a little about your business and we will call you to understand what you need.'
-                : 'We will call you, take the payment by UPI or bank transfer, and switch Pro on the same day. Online payment is coming soon.'}
+                : automation
+                  ? 'We will call you to understand how you pack and print today, then install and connect the automation with you.'
+                  : 'We will call you, take the payment by UPI or bank transfer, and switch Pro on the same day. Online payment is coming soon.'}
             </p>
           </div>
           <button type="button" className="ghost" onClick={onClose} aria-label="Close">✕</button>
@@ -70,9 +73,9 @@ export default function EnquiryDialog({ kind, profile, onClose, onSent }) {
           )}
         </div>
         <label>
-          {enterprise ? 'What do you need? (optional)' : 'Anything we should know? (optional)'}
+          {enterprise ? 'What do you need? (optional)' : automation ? 'Which marketplaces, and which label printer? (optional)' : 'Anything we should know? (optional)'}
           <textarea rows={3} value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000}
-            placeholder={enterprise ? 'For example: four channels, an accountant who needs access, a custom report' : ''} />
+            placeholder={enterprise ? 'For example: four channels, an accountant who needs access, a custom report' : automation ? 'For example: Flipkart and Meesho, TSC TE244' : ''} />
         </label>
         {error && <div className="alert error">{error}</div>}
         <footer className="dialog-foot">

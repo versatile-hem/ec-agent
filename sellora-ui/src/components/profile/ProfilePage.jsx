@@ -65,7 +65,7 @@ export default function ProfilePage({ profile, onProfile }) {
         </dl>
       </section>
 
-      <form className="card profile-form" onSubmit={save}>
+      <form className="card profile-form" method="post" onSubmit={save}>
         <h3>Your details</h3>
         <p className="muted small">Only you can see and change these. They are never shown to other sellers.</p>
         <label>Your name<input value={form.name} onChange={set('name')} autoComplete="name" maxLength={255} /></label>

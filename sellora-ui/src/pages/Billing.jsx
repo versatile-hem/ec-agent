@@ -4,6 +4,7 @@ import EnquiryDialog from '../components/billing/EnquiryDialog'
 import { useToast } from '../components/toastContext'
 import { Section } from '../components/ui'
 import { describePlan, GST_PERCENT, priceWithGst, PRO_PRICE, TRIAL_DAYS } from '../lib/plans'
+import { COMPANY } from '../site/company'
 import { useSubscription } from '../state/subscription'
 
 const rupees = (n) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })}`
@@ -81,6 +82,7 @@ export default function Billing({ profile }) {
         </div>
         <p className="muted small">
           Online card and UPI payment is coming. Until then, ask for Pro and we will call you, take the payment by UPI or bank transfer, and switch it on the same day.
+          {COMPANY.email && <> Questions about plans or invoices? Write to <a href={`mailto:${COMPANY.email}`}>{COMPANY.email}</a>.</>}
         </p>
       </Section>
 

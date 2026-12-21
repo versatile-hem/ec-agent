@@ -2,8 +2,10 @@ import { Brand } from '../components/Logo'
 import { MoonIcon, SunIcon } from '../components/Icons'
 import { NAV } from './content'
 import { go } from './route'
+import { startLabel, startTarget, useSignupMode } from './signup'
 
 export default function SiteHeader({ theme, onToggleTheme, signedIn, onScroll }) {
+  const { inviteOnly } = useSignupMode()
   return (
     <header className="site-header">
       <div className="site-header-inner">
@@ -26,7 +28,7 @@ export default function SiteHeader({ theme, onToggleTheme, signedIn, onScroll })
           ) : (
             <>
               <button onClick={() => go('/login')}>Log in</button>
-              <button className="primary" onClick={() => go('/register')}>Register</button>
+              <button className="primary" onClick={() => go(startTarget(inviteOnly))}>{startLabel(inviteOnly, 'Register')}</button>
             </>
           )}
         </div>
