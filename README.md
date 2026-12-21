@@ -1,225 +1,107 @@
-# Flipkart Label Agent (Spring Boot) - Starter
+# Tamqor
 
-This starter project is a Spring Boot application that:
-- Fetches shipments with pending labels from Flipkart (placeholder endpoints)
-- Generates label PDFs via Flipkart API
-- Prints labels to a local TSC/USB printer using Java PrintService
-- Marks shipments as RTD on Flipkart after successful print
-- Sends email alerts (Gmail) on failures (printing, label gen, etc.)
+Tamqor is an operations and profit app for small Indian e-commerce sellers. Upload your marketplace reports once and it shows
+what you really earn on every listing and product, after fees, returns, ads, GST and your buying cost. It can also pack,
+label and dispatch Flipkart orders for you. Live at https://tamqor.com. Contact: connect@tamqor.com.
 
-## How to Run
+This repository holds the web app (React), the server (Spring Boot, Postgres) and the deployment files.
 
-### Local Development
-1. Ensure PostgreSQL is running on localhost:5432 with database `nexo`
-2. Configure local settings in `src/main/resources/application.properties`:
-   - Database: `spring.datasource.url` should point to localhost
-   - Printer: Set `printer.name` to match your TSC printer name
-   - Email: Update `spring.mail.username` and `spring.mail.password` (use Gmail app password)
-   - Alerts: Set `alert.recipients` for email notifications
-3. Set environment variable for Flipkart token:
-   ```bash
-   export FLIPKART_TOKEN=your_token_here
-   ```
-4. Run locally with default properties (development mode):
-   ```bash
-   mvn spring-boot:run
-   # OR
-   mvn clean install
-   java -jar target/flipkart-label-agent-0.0.1-SNAPSHOT.jar
-   ```
+## Features available today
 
-### Production Deployment
-1. Configure production settings in `src/main/resources/application-prod.properties`
-2. Activate production profile:
-   ```bash
-   mvn spring-boot:run -Dspring-boot.run.arguments="--spring.profiles.active=prod"
-   # OR
-   java -jar target/flipkart-label-agent-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
-   ```
+### Reading your business (web app, after login)
 
-## Notes
-- Flipkart API endpoints in `FlipkartClient` are placeholders; replace with actual endpoints from Flipkart Seller API docs.
-- For TSC printers, if PDFs do not print correctly, consider converting PDF to image or sending TSPL commands.
-- For USB printers on servers, ensure the JVM has access to the local print spooler and the printer drivers are installed.
+| Menu | What you get |
+|---|---|
+| **Command Center** | A board-style summary of the month: headline, key figures with change against last month and a small trend for each, a month-by-month table, a financial-year view with a sales / profit / ad-spend trend chart and year-to-date totals, and an action list grouped by what needs you. New sellers also see a setup checklist. |
+| **Sales** | Overview, by channel and by product (net revenue, units, channels side by side). |
+| **Marketing** | Ads overview (spend and return by channel, biggest ad spends) and a Listings ads check that lists the listings where the ads cost more than the listing earns before ads. |
+| **Operations** | **Automations** (switch on and set up jobs), **Dispatch & labels** (live view of the Flipkart label automation), **Returns & RTO** (why items came back, listings by return rate). |
+| **Finance** | **P&L** per listing and per product, **Expenses**, **GST reports** (the server prepares last month's report and emails it). |
+| **Catalogue** | **Products & costs** (add or edit a product; cost = buying price before GST + packing; template download and import) and **SKU mapping** (link a marketplace listing to your product, including packs such as "pack of 2"; the "unmapped" badge opens a dialog to map it). |
+| **Upload reports** | Flipkart P&L report (.xlsx) and Flipkart ads report (.csv), Meesho catalog summary (.csv). Pick the month and year to upload for. |
+| **Plan & billing, Settings, Profile** | Your plan and trial, status limits, and your account details. |
 
-## MCP API (OpenAI)
+Also: one month and year selector that every page follows, a small info icon with a one-line plain-words explanation next to
+each figure (Output GST, Net settlement and so on), search, CSV export on tables, light and dark theme, and a layout that works on a phone.
 
-Set OpenAI API key before running:
+### Flipkart auto-labels (Operations > Automations)
 
-```bash
-export OPENAI_API_KEY=your_openai_api_key
+A four-step setup (connect your Flipkart API app, box sizes and GST, printer, mode) and then a server job that checks for
+new orders every few minutes, packs them, fetches the labels and has your packing-desk computer print them.
+
+* **Modes:** *Test run* (only looks, changes nothing on Flipkart), *Assisted* (packs and prepares labels, you press "Print all"), *Full auto*.
+* **Safety:** orders are marked ready to dispatch only after the print app confirms the print; orders you packed by hand are never touched;
+  products marked "pack by hand" are skipped; a per-run limit, a daily limit, working hours, a gap between orders; failed prints retry three times.
+* **Your Flipkart secret** is stored encrypted on the server and never sent to your computer.
+* **Print app** (`com.ek.app.printagent`): a small Java program for the packing-desk computer. It signs in with its own client ID and secret
+  (shown once, revocable), only connects out to tamqor.com, and prints what the server hands it. See [deploy/PRINT_APP.md](deploy/PRINT_APP.md).
+
+### Public site and accounts
+
+* Home page, features, how it works, an Orders & labels section, pricing, FAQ, terms and privacy pages, and a three-step "Try it" flow (add a SKU,
+  upload reports, see your numbers; it asks you to sign up before showing results). Login and Register sit at the top right.
+* **Sign in with Google** for sellers; a separate staff email login. During the beta, `SIGNUP_ALLOWED_EMAILS` can restrict who may sign up.
+* **Each seller sees only their own data.**
+* **Plans:** 15 days free, then Pro at ₹1,999 per month plus 18% GST, or Enterprise by enquiry. When a trial or plan ends, changes are blocked until it is renewed.
+  Payment is taken by UPI or bank transfer and a staff member switches Pro on (there is no online payment yet).
+* A staff-only page lists accounts and their plans, switches a plan on by hand after payment, and lists the "talk to us" requests.
+
+### Background jobs on the server
+
+| Job | When | Switch |
+|---|---|---|
+| Flipkart auto-label check, per seller | every minute it looks for sellers that are due | on by default (`autolabel.scheduler.enabled`) |
+| Clear old label PDFs (history stays) | nightly 03:30 IST | `autolabel.cleanup-cron` |
+| Monthly Flipkart GST report email | 11th, 09:00 IST | on by default; change the time with `gst.report.cron`, or set it to `-` to switch it off (needs mail set up and Flipkart Reports API partner access) |
+| Original single-seller label agent (pack, label, print, ready to dispatch) | every `agent.interval` | off unless `agent.enabled=true` |
+| Meesho auto-accept of pending orders | every 10 minutes | off unless `meesho.agent.enabled=true` (the login cookie expires and then has to be replaced) |
+
+Failure alerts go by email to `alert.recipients` when a mail login is configured (`MAIL_USERNAME`, `MAIL_PASSWORD`).
+
+### Older APIs still in the server
+
+Customers, inventory and stock movements, sales orders, analytics, imports, commission and an OpenAI chat endpoint (`/api/mcp/...`, needs `OPENAI_API_KEY`)
+are still in the code but the web app does not use them.
+
+## Not available yet
+
+* Inventory screen (shown as "Soon"), Ask Tamqor (the panel says it is not switched on and sends nothing).
+* Amazon upload, Meesho auto-labels, "Sign in with Flipkart" for the auto-label setup.
+* A one-click installer for the print app (today the jar is handed over with the first setup), and online payment for plans.
+* The cloud auto-label module has been tested end to end against a stand-in Flipkart only, not yet against real Flipkart.
+* `InventoryFlowTest` (17 tests) fails: it tests an old stock endpoint. Everything else passes.
+
+## Where things are
+
+```
+sellora-ui/                    web app (React + Vite; the folder keeps its old name)
+src/main/java/com/ek/app/      server: account, auth, pnl, autolabel, printagent, flipkart, meesho, ...
+src/test/                      server tests
+deploy/                        Dockerfile, Caddy, docker compose, backups, DEPLOY.md, PRINT_APP.md
 ```
 
-Chat endpoint:
+The stand-alone label agent (no database, no Tamqor code) is a separate project, `label-agent`, kept beside this one with its own git repository.
+
+## Run it locally
+
+Needs Java 17 (the code generator fails on newer Java), Maven, Node and PostgreSQL.
 
 ```bash
-curl --noproxy '*' -sS -X POST 'http://127.0.0.1:80/api/mcp/chat' \
-   -H 'Content-Type: application/json' \
-   -d '{"prompt":"Say hello in one line"}'
+# server (PostgreSQL on localhost:5432, database "nexo")
+export JAVA_HOME=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
+mvn spring-boot:run
+
+# web app, in another terminal (http://localhost:5173, talks to the server on 8080)
+cd sellora-ui && npm install && npm run dev
 ```
 
-Structured data endpoint:
+Tests: `mvn test` (server) and `cd sellora-ui && npm test && npm run lint && npm run build` (web app).
 
-```bash
-curl --noproxy '*' -sS -X POST 'http://127.0.0.1:80/api/mcp/structured-data' \
-   -H 'Content-Type: application/json' \
-   -d '{"prompt":"Return JSON with fields title, priority, etaDays"}'
-```
+## Deploy
 
-Expected behavior:
-- `/api/mcp/chat` returns JSON with `prompt` and `response`.
-- `/api/mcp/structured-data` returns model-generated JSON object.
-
-If you receive redirect to `/login`, update security to permit `/api/mcp/**` for unauthenticated access.
-# ec-agent
-<<<<<<< HEAD
-
-
-
-🏢 Ecommerce Companion – Feature Segregation (Domain Wise)
-1. 📊 Dashboard
-  - Total Stock Value
--  Total Sales
-- Marketplace Wise Revenue
-- Top Selling SKU
-- Dead Stock Report
-- Alerts (Low Stock, High Returns, Blocked Listings)
-2. 📦 Inventory Management
-2.1 Product Master
-- Create / Edit Product
-- SKU Management
-- Barcode Mapping (Internal + Marketplace)
-- Category & Brand
-- GST Slab Mapping
-- HSN Code
-2.2 Stock Control
-- Current Stock (Inventory Position Snapshot)
-- Low Stock Alert
-- Reorder Level Setup
-- Reserved Stock
-- Damaged / Expired Stock
-2.3 Stock Movement
-Stock In (GRN)
-Stock Out
-Transfer Between Locations
-Adjustment Entry
-Inventory Valuation Ledger
-Batch / Lot Tracking
-3. 🛒 Purchase Management
-- 3.1 Purchase Order
-- Create PO
-- PO Approval
-- Pending PO
-- Closed PO
-- Supplier Comparison
-3.2 Goods Receipt (GRN)
-Create GRN from PO
-Barcode Scan Entry
-Lot Creation
-Quality Check
-3.3 Purchase Invoice
-Vendor Bill Entry
-GST Input Credit
-Expense Allocation
-Invoice vs PO Matching
-3.4 Supplier Management
-Supplier Master
-Payment Terms
-Supplier Ledger
-4. 🧾 Sales & Bill Book
-- 4.1 Bill Book
-- Create Sales Invoice
-- Manual Bill Entry
-- GST Invoice
-- Credit Note
-- Debit Note
-- 4.2 Payments
-- Payment Received
-- Refund Management
-- Settlement Reconciliation
-- 4.3 Customer Management
-- Customer Master
-- Customer Ledger
-- Outstanding Report
-5. 🛍 Marketplace Integration
-- 5.1 Flipkart
-- Listings
-- Active Listings
-- Blocked Listings
-- Catalog Sync
-- Orders
-- New Orders
-- Cancelled Orders
-- Returns
-- RTO
-- Insights
-- Sales Analytics
-- Return Rate
-- Commission Breakdown
-- Settlement Report
-- Inventory Mismatch
-- 5.2 Meesho
-- Listings
-- Live Products
-- Price Control
-- Orders
-- New Orders
-- Delivered Orders
-- Cancelled Orders
-- Return Orders
-- Insights
-- Order Summary
-- Profit Report
-- Returns Analysis
-- Settlement Breakdown
-6. 💰 Accounting & Finance
-- 6.1 Ledger
-- Inventory Valuation
-- Purchase Ledger
-- Sales Ledger
-- Expense Ledger
-- Marketplace Commission Ledger
-- 6.2 Reports
-- Profit & Loss (P&L)
-- Balance Sheet
-- GST Report
-- Input vs Output GST
-- Monthly Tax Summary
-7. 📈 Reporting & Analytics
-- 7.1 Business Reports
-- Marketplace Wise Profit
-- SKU Wise Profit
-- Category Wise Profit
-- 7.2 Inventory Reports
-- Stock Ageing
-- Fast vs Slow Moving
-- Reorder Suggestions
-8. ⚙ Automation & System
-- 8.1 Automation Rules
-- Auto PO Generation
-- Auto Reorder
-- Price Sync Rule
-- Auto Stock Sync with Marketplace
-- 8.2 Alerts
-- Low Stock
-- Negative Margin
-- High Return Rate
-- Blocked Listings
-- 8.3 API & Integrations
-- Flipkart API
-- Meesho API
-- WhatsApp Bot Integration
-- Barcode Device Configuration
-9. 👤 Admin & Settings
-- User Roles & Permissions
-- Warehouse Setup
-- GST Configuration
-- Company Profile
-- Financial Year Setup
-- Backup & Restore
-- Audit Log
-=======
->>>>>>> 23abb2f (first commit from omibook)
+[deploy/DEPLOY.md](deploy/DEPLOY.md) is the step-by-step runbook for an AWS Lightsail server (Docker, Caddy for HTTPS, Postgres, backups).
+Settings live in `deploy/.env` (copy `deploy/.env.example`): `DOMAIN`, `DB_*`, `JWT_SECRET`, `STAFF_ADMIN_*`, `GOOGLE_CLIENT_ID`,
+`SIGNUP_ALLOWED_EMAILS` and `AUTOLABEL_SECRET_KEY` (encrypts sellers' Flipkart secrets; set it before the first seller connects and never change it).
 
 ## Flipkart environments (production / sandbox)
 
@@ -238,27 +120,31 @@ Sandbox API reference / test orders: https://flipkart.github.io/fk-api-platform-
   (`flipkart.api.app-id=...`, `flipkart.api.app-secret=...`), loaded with
   `--spring.config.additional-location=file:config/application-local-secrets.properties`.
 
-## Running the fulfilment agent on another machine
+## Running the label agent on another machine
 
-Copy `target/ec-agent-0.0.1-SNAPSHOT.jar` and a secrets file to the machine, then:
+Two ways, with the same settings:
+
+* **Stand-alone jar (recommended for a packing-desk computer):** the separate `label-agent` project builds `label-agent.jar`.
+  No database, no web server, no Tamqor code. Run `./build.sh`, copy `dist/`, then `./run-agent.sh 30m 1`.
+* **This project's jar:** `target/ec-agent-0.0.1-SNAPSHOT.jar` started with `--agent.enabled=true`. The full server needs PostgreSQL; the
+  database-free entry point `com.ek.agentonly.AgentOnlyApplication` does not.
 
 ```bash
-java -jar ec-agent-0.0.1-SNAPSHOT.jar \
-  --agent.enabled=true --agent.interval=30m --agent.orders=1 \
+java -jar label-agent.jar --agent.interval=30m --agent.orders=1 \
   --spring.config.additional-location=file:/path/to/secrets.properties
 ```
 
 | Setting (flag or env var) | Default | Meaning |
 |---|---|---|
-| `--agent.enabled` / `AGENT_ENABLED` | `false` | Master switch. The agent packs real Flipkart orders automatically when `true` and not in the sandbox profile. |
+| `--agent.enabled` / `AGENT_ENABLED` | `false` here, `true` in the stand-alone jar | Master switch. The agent packs real Flipkart orders automatically when `true` and not in the sandbox profile. |
 | `--agent.interval` / `AGENT_INTERVAL` | `30m` | Pause between runs, counted from when the previous run finished. Accepts `45s`, `30m`, `2h`, `PT30M`. |
 | `--agent.orders` / `AGENT_ORDERS` | `1` | Most shipments handled **per run in total** (resumed + newly packed), max 20. |
 | `--agent.initial-delay` | `10s` | Wait before the first run after startup. |
 | `--printer.name` | `TSC` | Part of the OS printer name (case-insensitive). The TSC driver must be installed on that machine. |
 | `--printer.label-width-mm` / `--printer.label-height-mm` | `100` / `150` | Label stock size; set the same size in the printer driver. |
+| `--printer.timeout-seconds` | `120` | How long to wait for the printer before the run is marked failed and retried. |
 
 `secrets.properties` holds `flipkart.api.app-id` and `flipkart.api.app-secret` (sandbox profile: the `FLIPKART_SANDBOX_*` env vars).
+Failure emails need `spring.mail.username`, `spring.mail.password` and `alert.recipients`.
 
-The machine also needs: Java 17+, the printer attached and installed, network access to `api.flipkart.net`, and the
-database and mail settings the app already uses (`spring.datasource.*`, `spring.mail.*`, `alert.recipients`) — override
-them with flags/env vars if the other machine's database differs.
+The machine needs Java 17+, the printer attached and installed, and network access to `api.flipkart.net`.

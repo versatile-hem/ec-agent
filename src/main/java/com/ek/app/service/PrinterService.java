@@ -50,6 +50,26 @@ public class PrinterService {
     @Value("${printer.timeout-seconds:120}")
     private long timeoutSeconds = 120;
 
+    /** A printer service built by hand, for the print app that runs outside Spring. */
+    public static PrinterService standalone(String printerName, double widthMm, double heightMm, int dpi, long timeoutSeconds) {
+        PrinterService p = new PrinterService();
+        p.printerName = printerName == null || printerName.isBlank() ? "TSC" : printerName;
+        p.labelWidthMm = widthMm;
+        p.labelHeightMm = heightMm;
+        p.dpi = dpi;
+        p.timeoutSeconds = timeoutSeconds;
+        return p;
+    }
+
+    /** The names of the printers this computer knows about. */
+    public static java.util.List<String> installedPrinters() {
+        java.util.List<String> names = new java.util.ArrayList<>();
+        for (PrintService s : PrintServiceLookup.lookupPrintServices(null, null)) {
+            names.add(s.getName());
+        }
+        return names;
+    }
+
     /** @return true when the job was handed to the printer */
     public boolean printPdf(byte[] pdfBytes) {
         return printPdfs(java.util.List.of(pdfBytes));

@@ -24,7 +24,8 @@ export const NAV = [
   {
     id: 'operations', label: 'Operations', icon: 'truck', roles: [OWNER, PACKER],
     children: [
-      { id: 'orders-labels', label: 'Orders & labels', path: '/app/operations/orders' },
+      { id: 'automations', label: 'Automations', path: '/app/operations/automations' },
+      { id: 'orders-labels', label: 'Dispatch & labels', path: '/app/operations/orders' },
       { id: 'returns', label: 'Returns & RTO', path: '/app/operations/returns' },
     ],
   },

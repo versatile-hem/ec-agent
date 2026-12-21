@@ -39,6 +39,7 @@ public class SecurityConfig {
                         "/api-docs/**",
                         "/api/auth/login",
                         "/api/auth/google", "/api/auth/google/config",
+                        "/api/agent/**", // the print app signs in with its own client id and secret (see AgentTokens)
                         "/mcp", "/mcp/**") // MCP server checks its own X-MCP-Key header
                 .permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/products/**").hasAnyRole("ADMIN", "OPERATION_MANAGER")
@@ -53,7 +54,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/sales-orders/**").hasAnyRole("ADMIN", "FIELD_SALES_EXECUTIVE")
                 .requestMatchers("/api/payments/**").hasAnyRole("ADMIN", "FIELD_SALES_EXECUTIVE")
                 .requestMatchers("/api/commission/**").hasAnyRole("ADMIN", "FIELD_SALES_EXECUTIVE")
-                .requestMatchers("/api/pnl/**", "/api/account/**").hasAnyRole("ADMIN", "SELLER")
+                .requestMatchers("/api/pnl/**", "/api/account/**", "/api/autolabel/**").hasAnyRole("ADMIN", "SELLER")
                 .requestMatchers("/api/**").hasRole("ADMIN")
                 .anyRequest().authenticated())
                                 .csrf(AbstractHttpConfigurer::disable)

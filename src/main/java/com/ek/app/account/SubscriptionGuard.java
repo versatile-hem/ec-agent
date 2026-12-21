@@ -41,7 +41,7 @@ public class SubscriptionGuard implements HandlerInterceptor {
 
         @Override
         public void addInterceptors(InterceptorRegistry registry) {
-            registry.addInterceptor(guard).addPathPatterns("/api/pnl/**");
+            registry.addInterceptor(guard).addPathPatterns("/api/pnl/**", "/api/autolabel/**");
         }
     }
 }
