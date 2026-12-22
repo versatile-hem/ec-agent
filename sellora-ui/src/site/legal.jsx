@@ -4,6 +4,7 @@ import { useEffect } from 'react'
 import SiteFooter from './SiteFooter'
 import SiteHeader from './SiteHeader'
 import { COMPANY, hasContact, LAST_UPDATED, PRODUCT, whatsappLink } from './company'
+import { YOUTUBE_CHANNEL } from './content'
 import { go } from './route'
 
 const who = () => COMPANY.name || PRODUCT
@@ -162,6 +163,11 @@ export function Contact({ theme, onToggleTheme, signedIn }) {
               <span>{COMPANY.phone}</span>
             </a>
           )}
+          <a className="card contact-card" href={YOUTUBE_CHANNEL} target="_blank" rel="noopener noreferrer">
+            <b>YouTube</b>
+            <span className="muted">How-to videos and updates</span>
+            <span>youtube.com/@Tamqor</span>
+          </a>
         </div>
       ) : (
         <div className="card">

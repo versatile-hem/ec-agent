@@ -1,4 +1,5 @@
 import { COMPANY, PRODUCT } from './company'
+import { YOUTUBE_CHANNEL } from './content'
 import { go } from './route'
 
 const YEAR = new Date().getFullYear()
@@ -29,6 +30,7 @@ export default function SiteFooter() {
           {LINKS.map(([label, path]) => (
             <a key={path} href={`#${path}`} onClick={() => window.scrollTo(0, 0)}>{label}</a>
           ))}
+          <a href={YOUTUBE_CHANNEL} target="_blank" rel="noopener noreferrer">YouTube</a>
           <button type="button" className="link" onClick={() => go('/login')}>Log in</button>
         </nav>
       </div>
