@@ -21,3 +21,18 @@
 		-Server
 	}
 }
+
+# The private owner console (a separate project) at https://insight.<domain>. It runs as its own container on this docker network
+# and signs you in with Google; Caddy only passes the traffic through. Until that container is running this answers 502.
+insight.{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy owner:8787
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+}
