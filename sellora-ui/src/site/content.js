@@ -8,6 +8,9 @@ export const NAV = [
   { id: 'faq', label: 'FAQ' },
 ]
 
+export const YOUTUBE_CHANNEL = 'https://www.youtube.com/@Tamqor'
+export const HOW_TO_VIDEO_ID = 'vJdqwWCXyqo'
+
 export const FEATURES = [
   { title: 'Profit you can trust', status: 'Live', text: 'Upload your Flipkart and Meesho reports and see profit after fees, returns, ads, GST and product cost, per listing and per product.' },
   { title: 'Products and listings', status: 'Live', text: 'Map every marketplace listing to one product with its own cost, packing and GST rate. See all listings of a product in one place.' },

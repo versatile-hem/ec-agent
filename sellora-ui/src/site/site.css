@@ -45,6 +45,10 @@ button.big { padding: 12px var(--sp-6); font-size: var(--fs-16); }
 .steps li { padding-left: var(--sp-5); }
 .steps h3 { margin-top: var(--sp-3); }
 
+.how-video { max-width: 760px; margin-top: var(--sp-8); text-align: center; }
+.how-video h3 { margin-bottom: var(--sp-4); }
+.how-video iframe { display: block; width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: var(--radius-control); box-shadow: var(--shadow-card); }
+
 .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: var(--sp-4); margin-top: var(--sp-8); align-items: stretch; }
 .plan { display: flex; flex-direction: column; gap: var(--sp-2); }
 .plan.featured { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary), var(--shadow-card); }

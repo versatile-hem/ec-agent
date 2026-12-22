@@ -1,6 +1,6 @@
 import { Wedges } from '../components/Wedges'
 import SiteHeader from './SiteHeader'
-import { AUTOMATION, FAQ, FEATURES, PLANS, STEPS } from './content'
+import { AUTOMATION, FAQ, FEATURES, HOW_TO_VIDEO_ID, PLANS, STEPS } from './content'
 import { go } from './route'
 import SiteFooter from './SiteFooter'
 import { startLabel, startTarget, useSignupMode } from './signup'
@@ -90,6 +90,17 @@ export default function Landing({ theme, onToggleTheme, signedIn }) {
             </li>
           ))}
         </ol>
+        <div className="how-video">
+          <h3>Watch how to use Tamqor</h3>
+          <iframe
+            src={`https://www.youtube-nocookie.com/embed/${HOW_TO_VIDEO_ID}`}
+            title="How to use Tamqor"
+            loading="lazy"
+            referrerPolicy="strict-origin-when-cross-origin"
+            allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share"
+            allowFullScreen
+          />
+        </div>
       </section>
 
       <section id="automation" className="section">
