@@ -31,22 +31,25 @@ export default function Billing({ profile }) {
           <h2>{d.headline}</h2>
           <p>{d.detail}</p>
           {sub.status === 'EXPIRED' && (
-            <p className="muted small">While your plan is off, everything stays visible and downloadable. Uploading, mapping, costs and expenses are paused until you choose a plan.</p>
+            <p className="muted small">The profit calculator is free and keeps working: upload reports, set costs, map listings and download everything. Only order and label automation is paused until you choose Pro.</p>
           )}
         </div>
       </div>
 
-      <Section title="Plans" info="Prices are per month in rupees. GST is added to Pro. Nothing is deleted if a plan ends: your data stays and you can still view and download it.">
+      <Section title="Plans" info="The profit calculator is free for everyone. Pro adds order and label automation. Prices are per month in rupees and GST is added to Pro. Nothing is deleted if a plan ends.">
         <div className="bill-plans">
-          <article className={`card bill-plan ${sub.plan === 'TRIAL' && sub.status === 'TRIALING' ? 'current' : ''}`}>
-            <h3>Free trial</h3>
-            <p className="bill-price"><b>Free</b> <span className="muted">for {days} days</span></p>
+          <article className={`card bill-plan ${!onPro && !onEnterprise ? 'current' : ''}`}>
+            <h3>Free</h3>
+            <p className="bill-price"><b>Free</b> <span className="muted">forever</span></p>
             <ul>
-              <li>Everything in Pro</li>
+              <li>Flipkart and Meesho profit by listing and by product</li>
+              <li>Ads check: listings where ads cost more than they earn</li>
+              <li>Costs, GST and expenses worked into every figure</li>
+              <li>Month and financial-year trends</li>
+              <li>Excel download of every report</li>
               <li>No card needed</li>
-              <li>Starts when you first sign in</li>
             </ul>
-            <button disabled>{sub.plan === 'TRIAL' && sub.status === 'TRIALING' ? 'Your current plan' : 'Used on sign-up'}</button>
+            <button disabled>{!onPro && !onEnterprise ? 'Your current plan' : 'Always included'}</button>
           </article>
 
           <article className={`card bill-plan featured ${onPro ? 'current' : ''}`}>
@@ -55,11 +58,11 @@ export default function Billing({ profile }) {
             <p className="bill-price"><b>{rupees(price)}</b> <span className="muted">/ month + {gst}% GST</span></p>
             <p className="muted small">{rupees(priceWithGst(price, gst))} a month with GST.</p>
             <ul>
-              <li>Flipkart and Meesho profit by listing</li>
-              <li>Ads check: listings where ads cost more than they earn</li>
-              <li>Costs, GST not claimed, packing and expenses</li>
-              <li>Month and financial-year trends</li>
-              <li>Excel download of every report</li>
+              <li>Everything in Free</li>
+              <li>Orders picked up and Meesho orders accepted for you</li>
+              <li>Flipkart and Meesho labels made and printed in batches</li>
+              <li>Dispatch marked, with an alert if anything fails</li>
+              <li>{days} days free to try, no card needed</li>
             </ul>
             {onPro
               ? <button disabled>Your current plan</button>

@@ -14,8 +14,10 @@ import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 
 /**
- * When a trial or paid period has ended, the P&L API becomes read-only: reads and downloads still work, anything that
- * changes data (uploads, mappings, costs, expenses) answers 402 with a plain message. Staff are never blocked.
+ * The profit calculator (everything under /api/pnl) is free for everyone, forever, and is never blocked here.
+ * Order and label automation (/api/autolabel) is the paid part: when its 15 day trial or a paid period has ended it becomes
+ * read-only. Reads still work, anything that changes settings or starts work answers 402 with a plain message.
+ * Staff are never blocked.
  */
 @Component
 @RequiredArgsConstructor
@@ -41,7 +43,7 @@ public class SubscriptionGuard implements HandlerInterceptor {
 
         @Override
         public void addInterceptors(InterceptorRegistry registry) {
-            registry.addInterceptor(guard).addPathPatterns("/api/pnl/**", "/api/autolabel/**");
+            registry.addInterceptor(guard).addPathPatterns("/api/autolabel/**");
         }
     }
 }

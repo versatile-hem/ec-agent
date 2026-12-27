@@ -54,7 +54,7 @@ export function Privacy(props) {
       <h2>Who else handles it</h2>
       <p>We use trusted providers to run the service: Amazon Web Services for hosting (our servers are in India, Mumbai region) and Google for sign-in. They process data only to provide those services. We may also share information when the law requires it.</p>
       <h2>How long we keep it</h2>
-      <p>We keep your data while your account is open. If your trial or plan ends, your data stays and you can still view and download it. You can ask us to delete your account and data at any time; we will do so within 30 days, except for records we must keep by law (such as invoices).</p>
+      <p>We keep your data while your account is open. If a trial or plan ends, your data stays and you can still view, change and download it in the profit calculator. You can ask us to delete your account and data at any time; we will do so within 30 days, except for records we must keep by law (such as invoices).</p>
       <h2>Your choices</h2>
       <p>You can see and edit your profile in the app. You can ask us for a copy of your data, to correct it, or to delete it, by writing to {mail()}. We will reply within a reasonable time.</p>
       <h2>Security</h2>
@@ -81,11 +81,12 @@ export function Terms(props) {
       </ul>
       <h2>Free trial and plans</h2>
       <ul>
-        <li>Every new account gets a 15 day free trial. No card is needed.</li>
-        <li>The Pro plan costs ₹1,999 a month plus GST at the rate in force (18% today).</li>
+        <li>The profit calculator is free for every account, with no time limit. No card is needed.</li>
+        <li>Every new account also gets a 15 day free trial of order and label automation.</li>
+        <li>The Pro plan adds order and label automation and costs ₹1,999 a month plus GST at the rate in force (18% today).</li>
         <li>Enterprise is priced by agreement.</li>
         <li>Until online payment is available, we take payment by UPI or bank transfer and switch your plan on. We will confirm the amount and the dates in writing.</li>
-        <li>When a trial or a paid period ends, your account becomes read-only. You can still view and download everything. Uploading and changing data resumes when you pay.</li>
+        <li>When the trial or a paid period ends, order and label automation pauses. The profit calculator keeps working, and automation resumes when you pay.</li>
         <li>We may change prices for future periods and will tell you first.</li>
       </ul>
       <h2>Your data</h2>
@@ -114,7 +115,7 @@ export function Refunds(props) {
     <Page title="Refund Policy" {...props}>
       <p>We want you to pay only for what is useful to you. This is how refunds work.</p>
       <h2>Free trial</h2>
-      <p>The 15 day trial is free, so there is nothing to refund. We never charge you automatically at the end of it.</p>
+      <p>The profit calculator is free, and so is the 15 day trial of order and label automation, so there is nothing to refund. We never charge you automatically at the end of the trial.</p>
       <h2>Pro plan</h2>
       <ul>
         <li>Pro is paid month by month, in advance. You choose to pay; nothing renews by itself.</li>

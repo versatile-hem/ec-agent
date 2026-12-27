@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { startLabel, startTarget } from './signup'
 
 describe('sign-up wording follows the server mode', () => {
-  it('open sign-up: trial wording, goes to Register', () => {
+  it('open sign-up: free wording, goes to Register', () => {
     expect(startTarget(false)).toBe('/register')
-    expect(startLabel(false)).toBe('Start free trial')
+    expect(startLabel(false)).toBe('Start free')
     expect(startLabel(false, 'Get started')).toBe('Get started')
   })
   it('invite-only: says Request access, goes to Contact, never promises a trial button', () => {

@@ -61,7 +61,8 @@ In `.env`:
 | `STAFF_ADMIN_EMAIL` | your email |
 | `STAFF_ADMIN_PASSWORD` | 12+ characters, not reused anywhere |
 | `GOOGLE_CLIENT_ID` | leave empty for now, fill in at step 5 |
-| `SIGNUP_ALLOWED_EMAILS` | the emails you invite, comma-separated (empty = anyone with a Google account) |
+| `SIGNUP_ALLOWED_EMAILS` | **leave empty for open sign-up** (any Google account can join). To go back to invite-only, list the invited emails, comma-separated |
+| `AUTH_RATE_LIMIT_MAX` | optional. Sign-in attempts allowed per visitor address in 10 minutes. Default 30, `0` switches it off |
 
 The app **refuses to start** if a secret is missing, too short, or a common password. That is on purpose.
 
@@ -79,7 +80,7 @@ Log in with **Staff login** (the form under the Google button) using `STAFF_ADMI
 2. Application type **Web application**. Under **Authorised JavaScript origins** add `https://app.yourdomain.com`.
 3. Copy the **Client ID** (not the secret) into `GOOGLE_CLIENT_ID` in `.env`.
 4. `docker compose up -d` (restarts the app with the new value). The Google button on the login page becomes live.
-5. While the app is in Google's "testing" state, add your invited emails under **OAuth consent screen, Test users**.
+5. **For open sign-up, publish the app.** In **OAuth consent screen**, press **Publish app** so it is "In production". While it stays in "Testing", only the emails listed under **Test users** can sign in, whatever `SIGNUP_ALLOWED_EMAILS` says. Signing in only asks for name, email and picture, so Google does not need to review it.
 
 ## 6. Backups
 The script `backup.sh` dumps the database. It only adds files and never deletes any.
@@ -130,5 +131,6 @@ additive (Hibernate adds columns), so rolling back code is safe. Restoring data 
 - The hard-coded staff logins (`admin123`, `gm`, `arif`) are switched off in this deployment.
 - `/mcp`, Swagger and GraphiQL are not reachable from the internet. Caddy only forwards `/api/*`.
 - Rotate `JWT_SECRET` to log everyone out. Rotate it if you ever suspect a leak.
-- There is no rate limiting on the login endpoints yet. Fine for an invite-only beta, not for open sign-up.
+- Sign-in is rate limited per visitor address (30 attempts in 10 minutes by default, `AUTH_RATE_LIMIT_MAX`), which also slows password guessing on the staff login. Counts are in memory and reset when the app restarts.
+- Open sign-up is on whenever `SIGNUP_ALLOWED_EMAILS` is empty. The profit calculator is free for every account; only order and label automation is on a 15 day trial, then Pro.
 - Add a privacy note and terms page before inviting sellers other than people you know.

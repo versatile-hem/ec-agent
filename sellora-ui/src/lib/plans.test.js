@@ -22,24 +22,31 @@ describe('plan sums', () => {
 
 describe('plan wording', () => {
   const trial = { plan: 'TRIAL', status: 'TRIALING', daysLeft: 12, trialEndsAt: '2026-12-27T10:00:00Z' }
-  it('a running trial is info, and warns in the last five days', () => {
-    expect(describePlan(trial)).toMatchObject({ tone: 'info', banner: 'Free trial: 12 days left.' })
-    expect(describePlan({ ...trial, daysLeft: 1 })).toMatchObject({ tone: 'warn', banner: 'Free trial: 1 day left.' })
+  it('a running trial is about order and label automation, and says reports are free', () => {
+    const d = describePlan(trial)
+    expect(d.tone).toBe('info')
+    expect(d.banner).toBe('Order and label automation is free for 12 days more. Your profit reports are always free.')
+    expect(d.detail).toMatch(/profit calculator is free forever/)
+    expect(describePlan({ ...trial, daysLeft: 1 })).toMatchObject({ tone: 'warn', banner: 'Order and label automation is free for 1 day more. Your profit reports are always free.' })
   })
-  it('an ended trial says what still works', () => {
+  it('an ended trial is just the free plan: no warning, no banner, the calculator still works', () => {
     const d = describePlan({ plan: 'TRIAL', status: 'EXPIRED', trialEndsAt: '2026-12-01T10:00:00Z' })
-    expect(d.tone).toBe('bad')
-    expect(d.banner).toMatch(/view and download/)
+    expect(d.name).toBe('Free')
+    expect(d.tone).toBe('info')
+    expect(d.banner).toBeNull()
+    expect(d.detail).toMatch(/profit calculator stays free/)
   })
-  it('pro is quiet until the last five days, and bad once it ended', () => {
+  it('pro is quiet until the last five days, and a gentle warning once it ended', () => {
     expect(describePlan({ plan: 'PRO', status: 'ACTIVE', daysLeft: 20, paidUntil: '2027-01-10T10:00:00Z' }).banner).toBeNull()
     expect(describePlan({ plan: 'PRO', status: 'ACTIVE', daysLeft: 3, paidUntil: '2027-01-10T10:00:00Z' })).toMatchObject({ tone: 'warn' })
-    expect(describePlan({ plan: 'PRO', status: 'EXPIRED', paidUntil: '2026-12-01T10:00:00Z' }).tone).toBe('bad')
+    const ended = describePlan({ plan: 'PRO', status: 'EXPIRED', paidUntil: '2026-12-01T10:00:00Z' })
+    expect(ended.tone).toBe('warn')
+    expect(ended.banner).toMatch(/profit reports stay free/)
   })
   it('staff and a running enterprise contract never show a banner', () => {
     expect(describePlan({ plan: 'STAFF', status: 'ACTIVE' }).banner).toBeNull()
     expect(describePlan({ plan: 'ENTERPRISE', status: 'ACTIVE', paidUntil: null }).banner).toBeNull()
-    expect(describePlan({ plan: 'ENTERPRISE', status: 'EXPIRED', paidUntil: '2026-12-01T10:00:00Z' }).tone).toBe('bad')
+    expect(describePlan({ plan: 'ENTERPRISE', status: 'EXPIRED', paidUntil: '2026-12-01T10:00:00Z' }).tone).toBe('warn')
   })
   it('nothing loaded yet', () => expect(describePlan(null)).toBeNull())
 })

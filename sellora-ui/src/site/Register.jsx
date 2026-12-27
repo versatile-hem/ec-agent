@@ -4,7 +4,7 @@ import { go } from './route'
 import GoogleButton from '../components/GoogleButton'
 import { useSignupMode } from './signup'
 
-// Sign-up is Google sign-in: the first time a Google account signs in, the account and its 15 day trial are created.
+// Sign-up is Google sign-in: the first time a Google account signs in, the account is created, with a 15 day trial of order and label automation.
 // When the server is invite-only, only invited Google accounts get in, and this page says so before they try.
 export default function Register({ onSignedIn }) {
   const { inviteOnly } = useSignupMode()
@@ -21,7 +21,7 @@ export default function Register({ onSignedIn }) {
             Tamqor is invite-only for now. If you were invited, sign in below with the Google account we have. Otherwise, <button type="button" className="link" onClick={() => go('/contact')}>request access</button> and we will get back to you.
           </div>
         ) : (
-          <p className="muted">Sign up with your Google account. It takes one click, there is no password to remember, and your 15 day free trial starts straight away.</p>
+          <p className="muted">Sign up with your Google account. It takes one click, there is no password to remember, and the profit calculator is free from the first minute.</p>
         )}
         <GoogleButton onSignedIn={onSignedIn} text="signup_with" />
         <p className="muted small">

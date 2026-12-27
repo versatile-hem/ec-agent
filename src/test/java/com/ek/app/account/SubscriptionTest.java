@@ -64,6 +64,12 @@ class SubscriptionTest {
                 .content("{\"itemSku\":\"SUB_" + System.nanoTime() + "\",\"costPrice\":50,\"saleGstRate\":18}")).andReturn().getResponse().getStatus();
     }
 
+    /** What happens to a change in order and label automation, the paid part. 402 means the plan has ended. */
+    int labelChange(String token) throws Exception {
+        return mvc.perform(put("/api/autolabel/settings").header("Authorization", token).contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andReturn().getResponse().getStatus();
+    }
+
     void setPlan(String staffToken, Long id, String body) throws Exception {
         mvc.perform(put("/api/admin/accounts/" + id + "/subscription").header("Authorization", staffToken)
                 .contentType(MediaType.APPLICATION_JSON).content(body)).andExpect(status().isOk());
@@ -143,9 +149,9 @@ class SubscriptionTest {
     }
 
     @Test
-    void whenTheTrialEndsDataCanBeReadButNotChanged() throws Exception {
+    void whenTheTrialEndsTheProfitCalculatorStaysFreeAndOnlyLabelAutomationPauses() throws Exception {
         Seller s = seller();
-        assertEquals(200, putCost(s.token()));
+        assertTrue(labelChange(s.token()) != 402, "label automation works during the trial");
         Account a = accountRepo.findById(s.account().getId()).orElseThrow();
         a.setTrialEndsAt(Instant.now().minus(Duration.ofDays(1)));
         accountRepo.save(a);
@@ -154,15 +160,20 @@ class SubscriptionTest {
         assertEquals("EXPIRED", sub.get("status").asText());
         assertFalse(sub.get("entitled").asBoolean());
 
-        getJson("/api/pnl/costs", s.token()); // reading still works
-        mvc.perform(get("/api/pnl/report.xlsx").param("month", "2026-11").header("Authorization", s.token())).andExpect(status().isOk()); // so does downloading
-        var refused = mvc.perform(put("/api/pnl/costs").header("Authorization", s.token()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"itemSku\":\"LATE\",\"costPrice\":10,\"saleGstRate\":18}")).andExpect(status().isPaymentRequired()).andReturn();
-        String message = json.readTree(refused.getResponse().getContentAsString()).get("message").asText();
-        assertTrue(message.contains("free trial has ended") && message.contains("view and download"), message);
+        // the profit calculator is free forever: reading, downloading AND changing all still work
+        getJson("/api/pnl/costs", s.token());
+        mvc.perform(get("/api/pnl/report.xlsx").param("month", "2026-11").header("Authorization", s.token())).andExpect(status().isOk());
+        assertEquals(200, putCost(s.token()));
         mvc.perform(post("/api/pnl/expenses").header("Authorization", s.token()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"month\":\"2026-11\",\"category\":\"Rent\",\"kind\":\"FIXED_MONTHLY\",\"amount\":100}")).andExpect(status().isPaymentRequired());
-        // the profile is not part of the P&L and stays editable, so a seller can still fix their GSTIN before paying
+                .content("{\"month\":\"2026-11\",\"category\":\"Rent\",\"kind\":\"FIXED_MONTHLY\",\"amount\":100}")).andExpect(status().is2xxSuccessful());
+
+        // order and label automation is the paid part: changing it now answers 402 with a plain sentence
+        var refused = mvc.perform(put("/api/autolabel/settings").header("Authorization", s.token()).contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andExpect(status().isPaymentRequired()).andReturn();
+        String message = json.readTree(refused.getResponse().getContentAsString()).get("message").asText();
+        assertTrue(message.contains("free trial of order and label automation has ended") && message.contains("profit reports stay free"), message);
+        // reading its settings, and the profile, still work
+        mvc.perform(get("/api/autolabel/settings").header("Authorization", s.token())).andExpect(status().isOk());
         mvc.perform(put("/api/account/me").header("Authorization", s.token()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"name\":\"Still Me\"}")).andExpect(status().isOk());
     }
@@ -173,7 +184,7 @@ class SubscriptionTest {
         Account a = accountRepo.findById(s.account().getId()).orElseThrow();
         a.setTrialEndsAt(Instant.now().minus(Duration.ofDays(2)));
         accountRepo.save(a);
-        assertEquals(402, putCost(s.token()));
+        assertEquals(402, labelChange(s.token()));
 
         String boss = staff();
         // a seller cannot reach the staff tools, nor change their own plan
@@ -191,7 +202,7 @@ class SubscriptionTest {
         JsonNode sub = getJson("/api/account/subscription", s.token());
         assertEquals("PRO", sub.get("plan").asText());
         assertEquals("ACTIVE", sub.get("status").asText());
-        assertEquals(200, putCost(s.token()));
+        assertTrue(labelChange(s.token()) != 402);
 
         // the staff list shows them
         boolean listed = false;
@@ -205,9 +216,9 @@ class SubscriptionTest {
 
         // a paid period that ran out is read-only again
         setPlan(boss, a.getId(), "{\"plan\":\"PRO\",\"paidUntil\":\"" + Instant.now().minus(Duration.ofDays(1)) + "\"}");
-        assertEquals(402, putCost(s.token()));
-        assertTrue(json.readTree(mvc.perform(put("/api/pnl/costs").header("Authorization", s.token()).contentType(MediaType.APPLICATION_JSON)
-                .content("{\"itemSku\":\"X\",\"costPrice\":1,\"saleGstRate\":18}")).andReturn().getResponse().getContentAsString())
+        assertEquals(402, labelChange(s.token()));
+        assertTrue(json.readTree(mvc.perform(put("/api/autolabel/settings").header("Authorization", s.token()).contentType(MediaType.APPLICATION_JSON)
+                .content("{}")).andReturn().getResponse().getContentAsString())
                 .get("message").asText().contains("plan has ended"));
     }
 
