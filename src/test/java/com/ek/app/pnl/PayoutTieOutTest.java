@@ -59,6 +59,7 @@ class PayoutTieOutTest {
         JsonNode c = r.at("/byChannel/" + channel);
         double credits = 0;
         for (JsonNode l : r.get("listings")) if (channel.equals(l.get("channel").asText())) credits += l.get("taxCredits").asDouble();
+        credits += c.path("taxCreditsUnallocated").asDouble(0);
         double sales = c.get("salesAmount").asDouble();
         double fees = sales - c.get("settlement").asDouble() + credits;
         double ads = c.get("ads").asDouble();
@@ -95,6 +96,22 @@ class PayoutTieOutTest {
         assertEquals(150.00, c[2], 0.01, "ads from the summary");
         assertEquals(720.00, c[4], 0.01, "equals the report's Bank Settlement");
         assertEquals(40.00, c[3], 0.01, "equals the report's Input Tax Credits");
+    }
+
+    @Test
+    void flipkartListingsKeepTheFilesOwnFeesAndTheExtraTaxStaysOnTheChannel() throws Exception {
+        String t = seller("tie3@example.com");
+        upload(t, "FLIPKART", "SALES", "2035-02", "pnl.xlsx", pnl());
+        JsonNode r = json.readTree(mvc.perform(get("/api/pnl/report").param("month", "2035-02").header("Authorization", t))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+        double listingFees = 0, listingCredits = 0;
+        for (JsonNode l : r.get("listings")) {
+            listingFees += l.get("salesAmount").asDouble() - l.get("settlement").asDouble() + l.get("taxCredits").asDouble();
+            listingCredits += l.get("taxCredits").asDouble();
+        }
+        assertEquals(100.00, listingFees, 0.01, "listing fees add up to what the SKU sheet says, no share of the extra tax");
+        assertEquals(30.00, r.at("/byChannel/FLIPKART/taxCreditsUnallocated").asDouble(), 0.01, "the extra tax is carried at channel level");
+        assertEquals(10.00, listingCredits, 0.01, "listing credits are the SKU sheet's own");
     }
 
     private static byte[] pnl() throws Exception {

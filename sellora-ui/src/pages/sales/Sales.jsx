@@ -76,8 +76,8 @@ export function SalesOverview() {
 export function SalesByChannel() {
   const d = usePageData()
   const rows = channelRows(d)
-  const credits = (channel) => taxCreditsTotal((d.full?.listings || []).filter((l) => l.channel === channel))
-  const fees = (c) => feesAmount(c, credits(c.channel))
+  const credits = (c) => taxCreditsTotal((d.full?.listings || []).filter((l) => l.channel === c.channel), c)
+  const fees = (c) => feesAmount(c, credits(c))
 
   const cols = [
     { key: 'channel', label: 'Channel', align: 'left', render: (c) => <Channel channel={c.channel} /> },

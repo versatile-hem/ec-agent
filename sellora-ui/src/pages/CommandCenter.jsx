@@ -79,7 +79,7 @@ export default function CommandCenter() {
   const view = useMemo(() => {
     if (!r) return null
     const items = needsActionItems(r)
-    const credits = taxCreditsTotal(r.listings)
+    const credits = taxCreditsTotal(r.listings, r.summary)
     const byCh = r.byChannel || {}
     const groups = groupActions(items)
     const top = topSkuShare(r)
