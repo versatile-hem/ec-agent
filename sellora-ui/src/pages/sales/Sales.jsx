@@ -8,7 +8,7 @@ import PageGate from '../../components/PageGate'
 import { Kpi, Section } from '../../components/ui'
 import { money, money2, num, pct } from '../../format'
 import { productLink } from '../../lib/links'
-import { avgSellingPrice, change, netMargin, netRevenue, productRevenue, returnRate } from '../../lib/metrics'
+import { avgSellingPrice, change, feesAmount, netMargin, netRevenue, payoutAfterAds, productRevenue, returnRate, taxCreditsTotal } from '../../lib/metrics'
 import { link, setQuery } from '../../site/route'
 import { usePageData } from '../../state/usePageData'
 
@@ -76,6 +76,8 @@ export function SalesOverview() {
 export function SalesByChannel() {
   const d = usePageData()
   const rows = channelRows(d)
+  const credits = (channel) => taxCreditsTotal((d.full?.listings || []).filter((l) => l.channel === channel))
+  const fees = (c) => feesAmount(c, credits(c.channel))
 
   const cols = [
     { key: 'channel', label: 'Channel', align: 'left', render: (c) => <Channel channel={c.channel} /> },
@@ -84,8 +86,9 @@ export function SalesByChannel() {
     { key: 'netUnits', label: 'Net units', render: (c) => num(c.netUnits) },
     { key: 'salesAmount', label: 'Sales', render: (c) => money(c.salesAmount) },
     { key: 'netRevenue', label: 'Net revenue', info: 'Sales without the GST inside the price.', render: (c) => money(netRevenue(c)), sortValue: (c) => netRevenue(c) },
-    { key: 'settlement', label: 'Settlement', render: (c) => money(c.settlement) },
+    { key: 'fees', label: 'Fees & deductions', info: 'What the marketplace charged: commission, shipping, returns and similar.', render: (c) => money(fees(c)), sortValue: (c) => fees(c) },
     { key: 'ads', label: 'Ads', render: (c) => money(c.ads) },
+    { key: 'payout', label: 'Final settlement payout', info: 'What the marketplace pays you after its fees and the ads it took from the payout, before tax credits.', render: (c) => money(payoutAfterAds(c.salesAmount, fees(c), c.ads)), sortValue: (c) => payoutAfterAds(c.salesAmount, fees(c), c.ads) },
     { key: 'profit', label: 'Profit', render: (c) => <b>{money(c.profit)}</b> },
     { key: 'margin', label: 'Margin', render: (c) => pct(netMargin(c)), sortValue: (c) => netMargin(c) },
     { key: 'asp', label: 'Avg price', render: (c) => money2(avgSellingPrice(c)), sortValue: (c) => avgSellingPrice(c) },
@@ -109,7 +112,7 @@ export function SalesByProduct() {
     { key: 'itemSku', label: 'Product', align: 'left', render: (p) => <span className="two-line"><b>{p.itemSku}</b>{p.itemName && p.itemName !== p.itemSku && <small className="muted trunc">{p.itemName}</small>}</span> },
     { key: 'unitsSold', label: 'Units sold', render: (p) => num(p.unitsSold) },
     { key: 'costPrice', label: 'Cost / unit', render: (p) => (p.costPrice == null ? <span className="chip warn">No cost</span> : money2(p.costPrice)), sortValue: (p) => p.costPrice },
-    { key: 'settlement', label: 'Settlement', render: (p) => money(p.settlement) },
+    { key: 'settlement', label: 'Settlement before ads', info: 'What the marketplace pays you after its fees, before ads and tax credits. Ads are taken off on their own line, so they are counted once.', render: (p) => money(p.settlement) },
     { key: 'ads', label: 'Ads', render: (p) => money(p.ads) },
     { key: 'outputGst', label: 'Output GST', render: (p) => money(p.outputGst) },
     { key: 'productCost', label: 'Product cost', render: (p) => money(p.productCost) },

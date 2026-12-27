@@ -33,6 +33,12 @@ export const feesPct = (s, taxCredits) => (s ? ratio(n(s.salesAmount) - n(s.sett
 /** The amount of "Marketplace fees & deductions" in rupees, same formula as feesPct. */
 export const feesAmount = (s, taxCredits) => (s ? n(s.salesAmount) - n(s.settlement) + n(taxCredits) : null)
 
+/** The marketplace fees a listing carries, in rupees: sales less settlement (credits are shown on their own line). */
+export const listingFees = (l) => n(l.salesAmount) - n(l.settlement) + n(l.taxCredits)
+
+/** What the marketplace really pays out after its fees AND the ads it took from the payout, before tax credits. */
+export const payoutAfterAds = (salesAmount, fees, ads) => n(salesAmount) - n(fees) - n(ads)
+
 /** What a listing earns before ads and fixed costs. */
 export const contribution = (l) =>
   n(l.settlement) - n(l.outputGst) - n(l.productCost) - n(l.returnLoss) - n(l.perUnitExpenses)
@@ -238,11 +244,11 @@ export function pnlLines(summary, listings) {
   return [
     { key: 'sales', short: 'Sales', label: 'Sales', value: n(s.salesAmount), kind: 'total' },
     { key: 'fees', short: 'Fees', label: 'Marketplace fees & deductions', value: -fees, kind: 'cost' },
-    // what the marketplace pays out: sales less its fees, before tax credits, GST, ads and your own costs
-    { key: 'settlement', short: 'Settlement', label: 'Settlement', value: n(s.salesAmount) - fees, kind: 'total' },
-    { key: 'credits', short: 'Credits', label: 'Tax credits (TCS/TDS)', value: credits, kind: 'gain' },
-    { key: 'gst', short: 'GST', label: 'Output GST', value: -n(s.outputGst), kind: 'cost' },
     { key: 'ads', short: 'Ads', label: 'Ads', value: -n(s.ads), kind: 'cost' },
+    // what the marketplace pays out once its fees and the ads it took are gone, before tax credits and your own costs
+    { key: 'settlement', short: 'Payout', label: 'Final Settlement Payout', value: payoutAfterAds(s.salesAmount, fees, s.ads), kind: 'total' },
+    { key: 'credits', short: 'Credits', label: 'Tax credits (GST, TCS, TDS)', value: credits, kind: 'gain' },
+    { key: 'gst', short: 'GST', label: 'Output GST', value: -n(s.outputGst), kind: 'cost' },
     { key: 'cost', short: 'Cost', label: 'Product cost', value: -n(s.productCost), kind: 'cost' },
     { key: 'returns', short: 'Returns', label: 'Return loss', value: -n(s.returnLoss), kind: 'cost' },
     { key: 'expenses', short: 'Expenses', label: 'Expenses', value: -expenses, kind: 'cost' },
