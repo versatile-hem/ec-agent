@@ -25,7 +25,8 @@ export const customerReturnRate = (listings) => ratio(sum(listings, 'customerRet
 
 export const adsPctOfSales = (s) => (s ? ratio(s.ads, s.salesAmount) : null)
 
-export const taxCreditsTotal = (listings) => sum(listings, 'taxCredits')
+/** Tax credits of a column: its listings' credits plus any the marketplace report gives only for the whole channel. */
+export const taxCreditsTotal = (listings, s) => sum(listings, 'taxCredits') + n(s?.taxCreditsUnallocated)
 
 /** "Marketplace fees & deductions" as a share of sales: (sales - settlement + tax credits) / sales. */
 export const feesPct = (s, taxCredits) => (s ? ratio(n(s.salesAmount) - n(s.settlement) + n(taxCredits), s.salesAmount) : null)
@@ -238,7 +239,7 @@ export function productsMissingCost(report) {
 /** The money lines of one P&L column, in waterfall order. summary is a summary or byChannel object; listings are that column's rows. */
 export function pnlLines(summary, listings) {
   const s = summary || ZERO
-  const credits = taxCreditsTotal(listings)
+  const credits = taxCreditsTotal(listings, s)
   const fees = feesAmount(s, credits)
   const expenses = n(s.perUnitExpenses) + n(s.fixedExpenseShare)
   return [
