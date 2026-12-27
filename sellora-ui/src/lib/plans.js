@@ -37,22 +37,22 @@ export function describePlan(sub) {
   const { plan, status, daysLeft } = sub
   if (plan === 'STAFF') return { name: 'Staff', tone: 'ok', headline: 'Staff account', detail: 'Not limited by a plan.', banner: null }
   if (plan === 'ENTERPRISE') {
-    if (status === 'EXPIRED') return { name: 'Enterprise', tone: 'bad', headline: 'Enterprise plan ended', detail: `It ended on ${fmtDate(sub.paidUntil)}. Please get in touch to renew.`, banner: 'Your Enterprise plan has ended. You can still view and download your data. Get in touch to renew.' }
+    if (status === 'EXPIRED') return { name: 'Enterprise', tone: 'warn', headline: 'Enterprise plan ended', detail: `It ended on ${fmtDate(sub.paidUntil)}. Your profit reports stay free. Please get in touch to renew order and label automation.`, banner: 'Your Enterprise plan has ended. Order and label automation is paused; your profit reports stay free.' }
     return { name: 'Enterprise', tone: 'ok', headline: 'Enterprise plan', detail: sub.paidUntil ? `Covered until ${fmtDate(sub.paidUntil)}.` : 'Covered by your agreement with us.', banner: null }
   }
   if (plan === 'PRO') {
-    if (status === 'EXPIRED') return { name: 'Pro', tone: 'bad', headline: 'Pro plan ended', detail: `It ended on ${fmtDate(sub.paidUntil)}. Your data is safe and you can still view and download it.`, banner: 'Your Pro plan has ended. You can still view and download your data. Renew to upload or change anything.' }
+    if (status === 'EXPIRED') return { name: 'Pro', tone: 'warn', headline: 'Pro plan ended', detail: `It ended on ${fmtDate(sub.paidUntil)}. Your profit reports stay free. Order and label automation is paused until you renew.`, banner: 'Your Pro plan has ended. Order and label automation is paused; your profit reports stay free.' }
     const soon = daysLeft != null && daysLeft <= 5
     return {
       name: 'Pro', tone: soon ? 'warn' : 'ok', headline: 'Pro plan', detail: `Paid until ${fmtDate(sub.paidUntil)} (${dayWord(daysLeft)} left).`,
-      banner: soon ? `Your Pro plan ends in ${dayWord(daysLeft)}. Renew to keep uploading and changing things.` : null,
+      banner: soon ? `Your Pro plan ends in ${dayWord(daysLeft)}. Renew to keep order and label automation running.` : null,
     }
   }
-  // free trial
-  if (status === 'EXPIRED') return { name: 'Free trial', tone: 'bad', headline: 'Free trial ended', detail: `It ended on ${fmtDate(sub.trialEndsAt)}. Your data is safe and you can still view and download it.`, banner: 'Your free trial has ended. You can still view and download your data. Choose a plan to upload or change anything.' }
+  // free plan, with a 15 day trial of order and label automation
+  if (status === 'EXPIRED') return { name: 'Free', tone: 'info', headline: 'Free plan', detail: `Your ${TRIAL_DAYS} day trial of order and label automation ended on ${fmtDate(sub.trialEndsAt)}. The profit calculator stays free. Choose Pro to switch automation back on.`, banner: null }
   const soon = daysLeft != null && daysLeft <= 5
   return {
-    name: 'Free trial', tone: soon ? 'warn' : 'info', headline: 'Free trial', detail: `${dayWord(daysLeft)} left, until ${fmtDate(sub.trialEndsAt)}.`,
-    banner: `Free trial: ${dayWord(daysLeft)} left.`,
+    name: 'Free trial', tone: soon ? 'warn' : 'info', headline: 'Free trial of order and label automation', detail: `${dayWord(daysLeft)} left, until ${fmtDate(sub.trialEndsAt)}. The profit calculator is free forever.`,
+    banner: `Order and label automation is free for ${dayWord(daysLeft)} more. Your profit reports are always free.`,
   }
 }

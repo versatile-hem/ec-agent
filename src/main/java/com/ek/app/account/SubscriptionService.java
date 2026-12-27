@@ -14,8 +14,9 @@ import lombok.RequiredArgsConstructor;
 
 /**
  * Plans: a 15 day free trial, PRO at 1,999 rupees a month (plus GST), ENTERPRISE by agreement, and STAFF for our own login.
- * When a trial or a paid period ends the account turns read-only: everything can still be viewed and downloaded,
- * but nothing can be uploaded or changed (see {@link SubscriptionGuard}). Nothing is ever deleted because a plan ended.
+ * The profit calculator is free for every account, forever. A plan only decides whether order and label automation can be
+ * changed or run: when the trial or a paid period ends that part turns read-only (see {@link SubscriptionGuard}).
+ * Nothing is ever deleted because a plan ended.
  */
 @Service
 @RequiredArgsConstructor
@@ -82,9 +83,9 @@ public class SubscriptionService {
     public void requireEntitled(Account a) {
         View v = view(a);
         if (!v.entitled()) {
-            String what = TRIAL.equals(v.plan()) ? "Your free trial has ended." : "Your plan has ended.";
+            String what = TRIAL.equals(v.plan()) ? "Your free trial of order and label automation has ended." : "Your plan has ended.";
             throw new ResponseStatusException(HttpStatus.PAYMENT_REQUIRED,
-                    what + " You can still view and download your data. Choose a plan to upload or change anything.");
+                    what + " Your profit reports stay free. Choose Pro to switch order and label automation back on.");
         }
     }
 

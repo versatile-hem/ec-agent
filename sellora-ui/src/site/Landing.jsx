@@ -125,7 +125,7 @@ export default function Landing({ theme, onToggleTheme, signedIn }) {
       <section id="pricing" className="section alt">
         <h2>Simple pricing</h2>
         <p className="muted section-sub">
-          {inviteOnly ? 'Tamqor is invite-only for now. Invited sellers start with 15 days free.' : 'Start with 15 days free.'} Prices are in rupees; 18% GST is added to Pro.
+          {inviteOnly ? 'Tamqor is invite-only for now. Invited sellers get the profit calculator free, and 15 days of order and label automation.' : 'The profit calculator is free. Order and label automation is free for 15 days, then Pro.'} Prices are in rupees; 18% GST is added to Pro.
         </p>
         <div className="plans">
           {PLANS.map((p) => (

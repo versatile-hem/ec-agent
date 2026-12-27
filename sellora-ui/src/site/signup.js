@@ -1,4 +1,4 @@
-// Is sign-up open (anyone can start the free trial) or invite-only? The server decides (SIGNUP_ALLOWED_EMAILS),
+// Is sign-up open (anyone can start free) or invite-only? The server decides (SIGNUP_ALLOWED_EMAILS),
 // so the buttons on the homepage, the Register page and the login hint can never disagree with what really happens.
 import { useEffect, useState } from 'react'
 import { getGoogleConfig } from '../api'
@@ -22,4 +22,4 @@ export function useSignupMode() {
 
 /** Where a "get started" button goes, and what it says. */
 export const startTarget = (inviteOnly) => (inviteOnly ? '/contact' : '/register')
-export const startLabel = (inviteOnly, open = 'Start free trial') => (inviteOnly ? 'Request access' : open)
+export const startLabel = (inviteOnly, open = 'Start free') => (inviteOnly ? 'Request access' : open)

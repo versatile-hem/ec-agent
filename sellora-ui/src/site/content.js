@@ -28,14 +28,14 @@ export const STEPS = [
 
 export const PLANS = [
   {
-    id: 'trial', name: 'Free trial', price: 'Free', per: 'for 15 days', blurb: 'Try everything with last month’s reports. No card needed.',
-    items: ['Everything in Pro', 'No card needed', 'Your data stays, even after the trial'],
-    cta: 'Start free trial', to: '/register',
+    id: 'free', name: 'Free', price: 'Free', per: 'forever', blurb: 'The profit calculator. See what you really earn on Flipkart and Meesho.',
+    items: ['Profit by listing and by product', 'Ads check: where ads cost more than they earn', 'Costs, GST and expenses worked into every figure', 'Month and financial-year trends', 'Excel download of every report', 'No card needed'],
+    cta: 'Start free', to: '/register',
   },
   {
-    id: 'pro', name: 'Pro', price: '₹1,999', per: '/ month + GST', blurb: 'For sellers on Flipkart and Meesho.', featured: true,
-    items: ['Profit by listing and by product', 'Ads check: where ads cost more than they earn', 'Costs, GST and expenses worked into every figure', 'Month and financial-year trends', 'Excel download of every report'],
-    cta: 'Start 15-day free trial', to: '/register',
+    id: 'pro', name: 'Pro', price: '₹1,999', per: '/ month + GST', blurb: 'Adds order and label automation.', featured: true,
+    items: ['Everything in Free', 'Orders picked up, Meesho orders accepted for you', 'Flipkart and Meesho labels made and printed in batches', 'Dispatch marked, with an alert if anything fails', '15 days free to try, no card needed'],
+    cta: 'Try Pro free for 15 days', to: '/register',
   },
   {
     id: 'enterprise', name: 'Enterprise', price: 'Let’s talk', per: '', blurb: 'For larger catalogues and teams.',
@@ -58,8 +58,9 @@ export const AUTOMATION = {
 }
 
 export const FAQ = [
-  { q: 'What happens after the 15 day trial?', a: 'Nothing is deleted. Your account becomes read-only: you can still view everything and download your reports, but uploading and changing things pauses until you choose a plan.' },
-  { q: 'Do I need a card for the trial?', a: 'No. The trial starts when you first sign in with Google and needs no payment details.' },
+  { q: 'Is the profit calculator really free?', a: 'Yes, forever. Upload your reports, set your costs, map your listings and download everything with no payment and no time limit. Only order and label automation is paid.' },
+  { q: 'What happens after the 15 day trial?', a: 'The trial is for order and label automation. When it ends, that part pauses until you choose Pro. The profit calculator keeps working and nothing is deleted.' },
+  { q: 'Do I need a card to start?', a: 'No. You sign up with Google and nothing is charged. Pro is only switched on when you ask for it.' },
   { q: 'How do I pay for Pro?', a: 'Pro is ₹1,999 a month plus 18% GST. Online payment is being set up. Until then, ask for Pro on the Plan & billing page and we will call you, take the payment by UPI or bank transfer and switch it on the same day.' },
   { q: 'Is order and label automation switched on for me automatically?', a: 'No. It runs on a computer at your packing desk with your label printer, so we install and connect it with you. Ask for it on the Orders & labels page in the app, or contact us.' },
   { q: 'Which marketplaces does Tamqor support?', a: 'Flipkart and Meesho today. Amazon is planned.' },
