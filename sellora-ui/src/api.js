@@ -105,6 +105,11 @@ export async function setCost({ itemSku, itemName, purchasePrice, purchaseGst, p
   ).json()
 }
 
+/** Deletes a product and its cost history. Answers 409 while marketplace listings still use it, unless force is true. */
+export async function deleteProduct(itemSku, force = false) {
+  return (await call(`/api/pnl/costs?itemSku=${encodeURIComponent(itemSku)}&force=${force}`, { method: 'DELETE' })).json()
+}
+
 // ---------------------------------------------------------------- accounts and Google sign-in
 
 /** Public: tells the page whether to show the Google button, and which client id to use. */

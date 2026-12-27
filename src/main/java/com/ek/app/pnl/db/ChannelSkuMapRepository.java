@@ -16,4 +16,10 @@ public interface ChannelSkuMapRepository extends JpaRepository<ChannelSkuMap, Lo
     @Modifying
     @Query("delete from ChannelSkuMap m where m.accountId = :accountId and m.channel = :channel and m.channelSku = :channelSku")
     int deleteMapping(@Param("accountId") Long accountId, @Param("channel") String channel, @Param("channelSku") String channelSku);
+
+    List<ChannelSkuMap> findByAccountIdAndItemSku(Long accountId, String itemSku);
+
+    @Modifying
+    @Query("delete from ChannelSkuMap m where m.accountId = :accountId and m.itemSku = :itemSku")
+    int deleteByItem(@Param("accountId") Long accountId, @Param("itemSku") String itemSku);
 }

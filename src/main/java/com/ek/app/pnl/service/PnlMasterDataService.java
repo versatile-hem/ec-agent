@@ -208,6 +208,36 @@ public class PnlMasterDataService {
     }
 
     /**
+     * Removes a product and its whole cost history. Marketplace listings still linked to it would silently lose
+     * their product cost, so unless force is set the call is refused while any listing uses it. With force the
+     * links to this product are removed too (a listing that sells other products keeps those).
+     */
+    @Transactional
+    public Map<String, Object> deleteProduct(String itemSku, boolean force) {
+        if (itemSku == null || itemSku.isBlank()) throw new IllegalArgumentException("item_sku is required");
+        String sku = itemSku.trim();
+        Long accountId = currentAccount.id();
+        boolean exists = costRepo.findByAccountIdOrderByItemSkuAscEffectiveFromDesc(accountId).stream()
+                .anyMatch(c -> sku.equals(c.getItemSku()));
+        if (!exists) throw new IllegalArgumentException("Product not found: " + sku);
+        List<ChannelSkuMap> links = mapRepo.findByAccountIdAndItemSku(accountId, sku);
+        if (!links.isEmpty() && !force) {
+            String where = links.stream().limit(5).map(m -> m.getChannel() + " " + m.getChannelSku())
+                    .collect(java.util.stream.Collectors.joining(", "));
+            throw new org.springframework.web.server.ResponseStatusException(org.springframework.http.HttpStatus.CONFLICT,
+                    sku + " is linked to " + links.size() + " marketplace listing" + (links.size() == 1 ? "" : "s")
+                            + " (" + where + (links.size() > 5 ? ", ..." : "") + "). Deleting it unlinks them.");
+        }
+        int removedLinks = links.isEmpty() ? 0 : mapRepo.deleteByItem(accountId, sku);
+        int removedCosts = costRepo.deleteProduct(accountId, sku);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("itemSku", sku);
+        out.put("costRowsDeleted", removedCosts);
+        out.put("listingsUnlinked", removedLinks);
+        return out;
+    }
+
+    /**
      * CSV columns: item_sku, item_name (optional), then either cost_price (one final number) or purchase_price
      * with optional purchase_gst and packing_cost (the cost is their sum), sale_gst_rate, effective_from (yyyy-MM-dd, optional).
      */
