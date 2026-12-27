@@ -180,6 +180,15 @@ public class PnlController {
         return saved;
     }
 
+    /** Deletes a product and its cost history. 409 while marketplace listings still use it, unless force=true. */
+    @DeleteMapping("/costs")
+    public Map<String, Object> deleteCost(@RequestParam("itemSku") String itemSku,
+            @RequestParam(value = "force", defaultValue = "false") boolean force) {
+        Map<String, Object> result = masterData.deleteProduct(itemSku, force);
+        reportService.refreshGst(null);
+        return result;
+    }
+
     /** CSV: item_sku,item_name,purchase_price,purchase_gst,packing_cost,sale_gst_rate,effective_from (or cost_price instead of the first three money columns) */
     @PostMapping(value = "/costs/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public Map<String, Object> importCosts(@RequestPart("file") MultipartFile file) throws IOException {

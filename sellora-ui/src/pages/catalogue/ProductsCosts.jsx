@@ -1,6 +1,6 @@
 // Catalogue > Products & costs: what each of your products costs you, with its price history.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { getCosts, importCosts } from '../../api'
+import { deleteProduct, getCosts, importCosts } from '../../api'
 import DataTable from '../../components/DataTable'
 import Drawer from '../../components/Drawer'
 import { DownloadIcon, PlusIcon, UploadIcon } from '../../components/Icons'
@@ -46,6 +46,28 @@ export default function ProductsCosts() {
   )
   const missing = useMemo(() => productsMissingCost(d.full).filter((sku) => !rows.some((r) => r.itemSku === sku)), [d.full, rows])
   const saved = () => { load(); refreshReports() }
+
+  /** Asks first, then deletes. If listings still use the product the server says so and we ask once more. */
+  async function onDelete(c) {
+    const name = c.itemName && c.itemName !== c.itemSku ? `${c.itemSku} (${c.itemName})` : c.itemSku
+    if (!window.confirm(`Delete ${name}?\n\nIts cost history is removed, so past months will count this product at ₹0 cost. This cannot be undone.`)) return
+    setBusy(true)
+    try {
+      try {
+        await deleteProduct(c.itemSku, false)
+      } catch (err) {
+        if (err.status !== 409) throw err
+        if (!window.confirm(`${err.message}\n\nDelete it anyway?`)) return
+        await deleteProduct(c.itemSku, true)
+      }
+      toast.ok(`Deleted ${c.itemSku}.`)
+      saved()
+    } catch (err) {
+      toast.error(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
 
   async function onImport(e) {
     const f = e.target.files?.[0]
@@ -94,6 +116,7 @@ export default function ProductsCosts() {
         <span className="row-actions">
           <button onClick={(e) => { e.stopPropagation(); setForm({ product: c }) }}>Edit</button>
           <button className="ghost" onClick={(e) => { e.stopPropagation(); setHistory(c.itemSku) }}>History</button>
+          <button className="danger" disabled={busy} onClick={(e) => { e.stopPropagation(); onDelete(c) }}>Delete</button>
         </span>
       ), sortValue: () => 0, csv: () => '',
     },
