@@ -50,6 +50,10 @@ public class PnlUpload {
     @Column(name = "summary_ads", precision = 14, scale = 2)
     private BigDecimal summaryAds;
 
+    /** Flipkart P&L only: the month's Input Tax Credits (GST + TCS + TDS) from the report's Overall Summary. */
+    @Column(name = "summary_credits", precision = 14, scale = 2)
+    private BigDecimal summaryCredits;
+
     @Column(name = "row_count", nullable = false)
     private int rowCount;
 

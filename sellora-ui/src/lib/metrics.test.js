@@ -190,13 +190,15 @@ describe('P&L lines', () => {
     expect(total).toBeCloseTo(s.profit, 5)
     expect(lines.at(-1).value).toBe(s.profit)
   })
-  it('shows the settlement: sales less marketplace fees', () => {
+  it('shows the final settlement payout: sales less fees less ads', () => {
     const s = { ...summary, settlement: 800, salesAmount: 1000, profit: 0 }
     const lines = pnlLines(s, [L({ taxCredits: 20 })])
     const byKey = Object.fromEntries(lines.map((l) => [l.key, l]))
     expect(byKey.settlement.kind).toBe('total')
-    expect(byKey.settlement.value).toBe(byKey.sales.value + byKey.fees.value)
-    expect(lines.map((l) => l.key).slice(0, 3)).toEqual(['sales', 'fees', 'settlement'])
+    expect(byKey.settlement.label).toBe('Final Settlement Payout')
+    expect(byKey.settlement.value).toBe(byKey.sales.value + byKey.fees.value + byKey.ads.value)
+    expect(lines.map((l) => l.key).slice(0, 4)).toEqual(['sales', 'fees', 'ads', 'settlement'])
+    expect(lines.map((l) => l.key)).toEqual(['sales', 'fees', 'ads', 'settlement', 'credits', 'gst', 'cost', 'returns', 'expenses', 'profit'])
   })
 })
 

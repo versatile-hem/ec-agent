@@ -122,6 +122,7 @@ public class PnlReportService {
         }
 
         Map<String, Object> adsNote = applyFlipkartSummaryAds(agg, month);
+        applyFlipkartSummaryCredits(agg, month);
 
         Map<String, List<ChannelSkuMap>> maps = new LinkedHashMap<>();
         for (ChannelSkuMap m : mapRepo.findByAccountId(currentAccount.id())) {
@@ -210,9 +211,14 @@ public class PnlReportService {
             if (a.net <= 0 && ads.signum() > 0) issues.add("Ad spend with no net sales");
             if (profit.signum() < 0 && issues.isEmpty()) issues.add("Loss-making this month");
 
+            // What the page shows ties to what the marketplace reports: ads as deducted (with GST), and the GST inside
+            // them counted as a tax credit. Profit above already used the ad cost without that GST, so it is unchanged.
+            BigDecimal adsAsDeducted = a.adsInclGst.add(a.adsExGst);
+            BigDecimal adsGst = includeTaxCredits ? adsAsDeducted.subtract(ads) : BigDecimal.ZERO;
+
             ListingPnl lp = new ListingPnl(a.channel, a.sku, a.title, mappedTo.toString(), source,
                     a.dispatched, a.rto, a.rvp, a.cancelled, a.net,
-                    r2(a.sales), r2(settlement), r2(a.taxCredits), r2(ads), r2(outputGst), r2(productCost),
+                    r2(a.sales), r2(settlement.add(adsGst)), r2(a.taxCredits.add(adsGst)), r2(adsAsDeducted), r2(outputGst), r2(productCost),
                     r2(returnLoss), r2(perUnit), r2(fixedShare), r2(profit),
                     a.net > 0 ? r2(profit.divide(BigDecimal.valueOf(a.net), 4, RoundingMode.HALF_UP)) : null,
                     a.sales.signum() > 0 ? r2(profit.multiply(HUNDRED).divide(a.sales, 4, RoundingMode.HALF_UP)) : null,
@@ -476,6 +482,28 @@ public class PnlReportService {
         note.put("adsReportTotal", csvTotal.signum() > 0 ? r2(csvTotal) : null);
         note.put("sharedBy", share);
         return note;
+    }
+
+    /**
+     * Flipkart's SKU sheet only carries part of the GST/TCS/TDS it withholds; the Overall Summary carries all of it
+     * (Input Tax Credits). The rest is withheld from the payout and claimed back as credit, so it is added to both the
+     * fees and the tax credits, shared by sales. Profit does not move; the payout now equals Flipkart's Bank Settlement.
+     */
+    private void applyFlipkartSummaryCredits(Map<String, Agg> agg, String month) {
+        BigDecimal reportCredits = uploadRepo
+                .findByAccountIdAndChannelAndReportTypeAndMonth(currentAccount.id(), PnlUploadService.FLIPKART, PnlUploadService.SALES, month)
+                .map(PnlUpload::getSummaryCredits).orElse(null);
+        if (reportCredits == null) return;
+        List<Agg> fk = agg.values().stream().filter(a -> PnlUploadService.FLIPKART.equals(a.channel)).toList();
+        BigDecimal inSkuSheet = fk.stream().map(a -> a.taxCredits).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal extra = reportCredits.subtract(inSkuSheet);
+        BigDecimal salesTotal = fk.stream().map(a -> a.sales.max(BigDecimal.ZERO)).reduce(BigDecimal.ZERO, BigDecimal::add);
+        if (extra.signum() <= 0 || salesTotal.signum() <= 0) return;
+        for (Agg a : fk) {
+            BigDecimal share = extra.multiply(a.sales.max(BigDecimal.ZERO)).divide(salesTotal, 6, RoundingMode.HALF_UP);
+            a.settlement = a.settlement.subtract(share);
+            a.taxCredits = a.taxCredits.add(share);
+        }
     }
 
     /** Per channel SKU totals across the month's report types. */

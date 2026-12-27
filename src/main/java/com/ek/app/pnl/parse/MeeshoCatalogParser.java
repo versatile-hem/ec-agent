@@ -16,8 +16,9 @@ import org.springframework.stereotype.Component;
  * Net sold = Delivered (Payout A equals the delivered order value). Exchanged orders count as
  * dispatched (they used shipping) but not as sold, since Meesho pays nothing extra for them.
  *
- * settlement = Final Payout - Ads (G) - Tax Component (D)      i.e. A+B+C+E+F
- * taxCredits = -(Tax Component D)                              (TCS/TDS withheld, claimable)
+ * settlement = Final Payout - Ads (G)                           i.e. A+B+C+D+E+F: what Meesho pays before ads,
+ *                                                              already net of the tax it withholds (like Flipkart's SKU sheet)
+ * taxCredits = -(Tax Component D)                              (TCS/TDS withheld, claimable: added back once, in the report)
  * ads        = -(Ads Cost + Ads GST G)                         (includes GST)
  */
 @Component
@@ -78,7 +79,7 @@ public class MeeshoCatalogParser {
                     delivered,                                        // delivered and kept = net sold
                     Num.dec(r.get(cDeliveredValue)),
                     fees.add(Num.dec(r.get(cClaims))),
-                    finalPayout.subtract(ads).subtract(tax),
+                    finalPayout.subtract(ads),
                     tax.negate(),
                     BigDecimal.ZERO,
                     ads.negate(),
