@@ -76,7 +76,7 @@ public class FlipkartPnlParser {
                         false));
             }
             if (lines.isEmpty()) warnings.add("No SKU rows found in '" + SHEET + "'");
-            return new ParseResult(period(wb), lines, warnings);
+            return new ParseResult(period(wb), lines, warnings, summaryAds(wb));
         } catch (IOException | IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
@@ -97,6 +97,31 @@ public class FlipkartPnlParser {
             }
         }
         return map;
+    }
+
+    /**
+     * The Overall Summary sheet lists what Flipkart really deducted for ads in the month, inside collapsed
+     * (hidden) rows. That is the cash taken from the payout, so it is the figure to use. Returns a positive cost,
+     * or null when the sheet or the row is missing.
+     */
+    private BigDecimal summaryAds(Workbook wb) {
+        Sheet s = wb.getSheet("Overall Summary");
+        if (s == null) return null;
+        BigDecimal total = null;
+        BigDecimal google = BigDecimal.ZERO;
+        for (Row row : s) {
+            Cell label = row.getCell(0) != null ? row.getCell(0) : row.getCell(1);
+            if (label == null) continue;
+            String key = norm(text(label).replace("\u2022", ""));
+            if (!key.equals("ads") && !key.equals("google ads")) continue;
+            Cell amount = row.getCell(label.getColumnIndex() + 1);
+            if (amount == null) continue;
+            BigDecimal v = Num.dec(value(amount)).abs();
+            if (key.equals("ads")) total = total == null ? v : total.add(v);
+            else google = google.add(v);
+        }
+        // Without an "Ads" row the file says nothing about ads: never turn that into "zero ads".
+        return total == null ? null : total.add(google);
     }
 
     private String period(Workbook wb) {

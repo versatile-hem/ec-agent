@@ -86,6 +86,7 @@ public class PnlUploadService {
         upload.setMonth(month);
         upload.setFileName(fileName);
         upload.setDetectedPeriod(period);
+        upload.setSummaryAds(parsed.summaryAds());
         upload.setRowCount(parsed.lines().size());
         upload.setUploadedAt(Instant.now());
         upload = uploadRepo.save(upload);
@@ -134,6 +135,7 @@ public class PnlUploadService {
         out.put("totalNetUnits", net);
         out.put("totalSettlement", settlement);
         out.put("totalAds", ads);
+        if (parsed.summaryAds() != null) out.put("summaryAds", parsed.summaryAds());
         out.put("warnings", parsed.warnings());
         return out;
     }

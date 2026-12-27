@@ -237,9 +237,11 @@ export function pnlLines(summary, listings) {
   const expenses = n(s.perUnitExpenses) + n(s.fixedExpenseShare)
   return [
     { key: 'sales', short: 'Sales', label: 'Sales', value: n(s.salesAmount), kind: 'total' },
-    { key: 'gst', short: 'GST', label: 'Output GST', value: -n(s.outputGst), kind: 'cost' },
     { key: 'fees', short: 'Fees', label: 'Marketplace fees & deductions', value: -fees, kind: 'cost' },
+    // what the marketplace pays out: sales less its fees, before tax credits, GST, ads and your own costs
+    { key: 'settlement', short: 'Settlement', label: 'Settlement', value: n(s.salesAmount) - fees, kind: 'total' },
     { key: 'credits', short: 'Credits', label: 'Tax credits (TCS/TDS)', value: credits, kind: 'gain' },
+    { key: 'gst', short: 'GST', label: 'Output GST', value: -n(s.outputGst), kind: 'cost' },
     { key: 'ads', short: 'Ads', label: 'Ads', value: -n(s.ads), kind: 'cost' },
     { key: 'cost', short: 'Cost', label: 'Product cost', value: -n(s.productCost), kind: 'cost' },
     { key: 'returns', short: 'Returns', label: 'Return loss', value: -n(s.returnLoss), kind: 'cost' },

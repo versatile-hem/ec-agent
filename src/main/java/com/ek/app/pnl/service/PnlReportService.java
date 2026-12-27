@@ -121,6 +121,8 @@ public class PnlReportService {
                     .add(l);
         }
 
+        Map<String, Object> adsNote = applyFlipkartSummaryAds(agg, month);
+
         Map<String, List<ChannelSkuMap>> maps = new LinkedHashMap<>();
         for (ChannelSkuMap m : mapRepo.findByAccountId(currentAccount.id())) {
             maps.computeIfAbsent(m.getChannel() + "|" + m.getChannelSku(), k -> new ArrayList<>()).add(m);
@@ -294,6 +296,7 @@ public class PnlReportService {
         settings.put("deductOutputGst", deductOutputGst);
         settings.put("adsGstRate", adsGstRate);
         settings.put("returnLossPercent", returnLossPercent);
+        if (adsNote != null) settings.put("flipkartAds", adsNote);
         settings.put("fixedExpenseSplit", "by net units across all channels");
 
         return new Report(month, summary, byChannel, listings, productList, attention, uploads, settings);
@@ -441,6 +444,38 @@ public class PnlReportService {
             else if (v != null) cell.setCellValue(v.toString());
             if (style != null) cell.setCellStyle(style);
         }
+    }
+
+    /**
+     * Flipkart's P&L report states what it really deducted for ads in the month. That is the cash taken from
+     * the payout, so it replaces the ads-report total. The ads report (if uploaded) only decides how the
+     * total is shared across listings; without it the total is shared by sales. Returns a note for the
+     * report settings, or null when the P&L report carries no ad total.
+     */
+    private Map<String, Object> applyFlipkartSummaryAds(Map<String, Agg> agg, String month) {
+        BigDecimal reportAds = uploadRepo
+                .findByAccountIdAndChannelAndReportTypeAndMonth(currentAccount.id(), PnlUploadService.FLIPKART, PnlUploadService.SALES, month)
+                .map(PnlUpload::getSummaryAds).orElse(null);
+        if (reportAds == null) return null;
+        List<Agg> fk = agg.values().stream().filter(a -> PnlUploadService.FLIPKART.equals(a.channel)).toList();
+        BigDecimal csvTotal = fk.stream().map(a -> a.adsExGst).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal salesTotal = fk.stream().map(a -> a.sales.max(BigDecimal.ZERO)).reduce(BigDecimal.ZERO, BigDecimal::add);
+        String share;
+        if (csvTotal.signum() > 0) {
+            share = "ads report";
+            for (Agg a : fk) a.adsExGst = a.adsExGst.multiply(reportAds).divide(csvTotal, 6, RoundingMode.HALF_UP);
+        } else if (salesTotal.signum() > 0) {
+            share = "sales";
+            for (Agg a : fk) a.adsExGst = reportAds.multiply(a.sales.max(BigDecimal.ZERO)).divide(salesTotal, 6, RoundingMode.HALF_UP);
+        } else {
+            return null;
+        }
+        Map<String, Object> note = new LinkedHashMap<>();
+        note.put("source", "Flipkart P&L report (Overall Summary)");
+        note.put("amount", r2(reportAds));
+        note.put("adsReportTotal", csvTotal.signum() > 0 ? r2(csvTotal) : null);
+        note.put("sharedBy", share);
+        return note;
     }
 
     /** Per channel SKU totals across the month's report types. */
