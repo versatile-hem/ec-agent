@@ -1,5 +1,6 @@
 package com.ek.app.pnl.db;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 import jakarta.persistence.Column;
@@ -44,6 +45,10 @@ public class PnlUpload {
 
     @Column(name = "detected_period", length = 64)
     private String detectedPeriod;
+
+    /** Flipkart P&L only: the month's ad cost (ex GST) from the report's Overall Summary. Null for other files. */
+    @Column(name = "summary_ads", precision = 14, scale = 2)
+    private BigDecimal summaryAds;
 
     @Column(name = "row_count", nullable = false)
     private int rowCount;
