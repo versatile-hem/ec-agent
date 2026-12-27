@@ -76,7 +76,7 @@ public class FlipkartPnlParser {
                         false));
             }
             if (lines.isEmpty()) warnings.add("No SKU rows found in '" + SHEET + "'");
-            return new ParseResult(period(wb), lines, warnings, summaryAds(wb));
+            return new ParseResult(period(wb), lines, warnings, summaryAds(wb), summaryCredits(wb));
         } catch (IOException | IllegalArgumentException e) {
             throw e;
         } catch (Exception e) {
@@ -122,6 +122,19 @@ public class FlipkartPnlParser {
         }
         // Without an "Ads" row the file says nothing about ads: never turn that into "zero ads".
         return total == null ? null : total.add(google);
+    }
+
+    /** Input Tax Credits for the month (GST + TCS + TDS), from the Overall Summary. Null when the row is missing. */
+    private BigDecimal summaryCredits(Workbook wb) {
+        Sheet s = wb.getSheet("Overall Summary");
+        if (s == null) return null;
+        for (Row row : s) {
+            Cell label = row.getCell(0) != null ? row.getCell(0) : row.getCell(1);
+            if (label == null || !norm(text(label)).equals("input tax credits")) continue;
+            Cell amount = row.getCell(label.getColumnIndex() + 1);
+            if (amount != null) return Num.dec(value(amount)).abs();
+        }
+        return null;
     }
 
     private String period(Workbook wb) {

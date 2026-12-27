@@ -87,6 +87,7 @@ public class PnlUploadService {
         upload.setFileName(fileName);
         upload.setDetectedPeriod(period);
         upload.setSummaryAds(parsed.summaryAds());
+        upload.setSummaryCredits(parsed.summaryCredits());
         upload.setRowCount(parsed.lines().size());
         upload.setUploadedAt(Instant.now());
         upload = uploadRepo.save(upload);

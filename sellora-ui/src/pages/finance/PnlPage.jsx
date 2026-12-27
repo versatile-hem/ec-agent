@@ -11,7 +11,7 @@ import { useToast } from '../../components/toastContext'
 import { Banner, Section } from '../../components/ui'
 import { money, money2, monthLabel, num, pct } from '../../format'
 import { productLink } from '../../lib/links'
-import { adsAboveContribution, netMargin, parseMappedTo, pnlLines } from '../../lib/metrics'
+import { adsAboveContribution, listingFees, netMargin, parseMappedTo, payoutAfterAds, pnlLines } from '../../lib/metrics'
 import { link, useQueryParam } from '../../site/route'
 import { refreshReports } from '../../state/reports'
 import { usePageData } from '../../state/usePageData'
@@ -75,8 +75,9 @@ export default function PnlPage() {
     },
     { key: 'netUnits', label: 'Net units', render: (l) => num(l.netUnits) },
     { key: 'salesAmount', label: 'Sales', render: (l) => money(l.salesAmount) },
-    { key: 'settlement', label: 'Settlement', render: (l) => money(l.settlement) },
+    { key: 'fees', label: 'Fees & deductions', info: 'What the marketplace charged: commission, shipping, returns and similar.', render: (l) => money(listingFees(l)), sortValue: (l) => listingFees(l) },
     { key: 'ads', label: 'Ads', render: (l) => money(l.ads) },
+    { key: 'payout', label: 'Final settlement payout', info: 'What the marketplace pays you after its fees and the ads it took from the payout, before tax credits.', render: (l) => money(payoutAfterAds(l.salesAmount, listingFees(l), l.ads)), sortValue: (l) => payoutAfterAds(l.salesAmount, listingFees(l), l.ads) },
     { key: 'outputGst', label: 'Output GST', render: (l) => money(l.outputGst) },
     { key: 'productCost', label: 'Product cost', render: (l) => money(l.productCost) },
     { key: 'profit', label: 'Profit', render: (l) => <b>{money(l.profit)}</b>, sortValue: (l) => l.profit, csv: (l) => l.profit },
